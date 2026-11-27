@@ -40,6 +40,9 @@ private values; **never commit real values**.
 | `SESSION_SECRET` | Independent random secret of at least 32 characters. Login stays disabled in every environment if missing or too short. |
 | `GMAIL_USER` | Gmail address the booking emails are sent from — the same one as in the Surf Wala project. New-booking notifications also go to this address. |
 | `GMAIL_APP_PASSWORD` | Google **App password** for that account (same as Surf Wala). |
+| `WHATSAPP_ACCESS_TOKEN` | Optional — WhatsApp alerts. Permanent **System User** access token from Meta Business Settings (see *WhatsApp alerts* below). |
+| `WHATSAPP_PHONE_NUMBER_ID` | Optional — the *Phone number ID* (not the phone number) of the WhatsApp Business number that sends the alerts. |
+| `WHATSAPP_NOTIFY_TO` | Optional — your own WhatsApp number(s) that receive the alerts, international format, comma-separated (e.g. `+91 98765 43210`). |
 
 ## 3. Before going live — checklist
 
@@ -102,3 +105,49 @@ Sent from `GMAIL_USER`, labelled "LazyDog Surf" (`lib/email.ts`):
 
 If sending fails the booking is still saved; the customer's screen and the
 admin calendar say so.
+
+## WhatsApp alerts (new booking → your phone)
+
+When a booking comes in, the server sends a WhatsApp message to the number(s)
+in `WHATSAPP_NOTIFY_TO` through Meta's official **WhatsApp Cloud API**
+(`lib/whatsapp.ts`). The message contains **no customer personal data** —
+only the booking reference, date, time, head count and total — so Meta never
+receives customers' names or contact details through it. It's best-effort:
+if it fails, the booking is still saved and the email notification still
+goes out. Until the three `WHATSAPP_*` variables are set, nothing is sent.
+
+Cost: one *utility* template message per booking (roughly ₹0.11 in India at
+the time of writing — check Meta's current rate card).
+
+### One-time setup
+
+1. **Meta app + WhatsApp:** developers.facebook.com → My Apps → Create app →
+   *Business* type → add the **WhatsApp** product. Link it to your Meta
+   Business account (business.facebook.com).
+2. **Sending number:** WhatsApp → API Setup → add a phone number for the
+   business. It must be a number that is **not** registered in the WhatsApp
+   or WhatsApp Business app, and **different from the number that receives
+   the alerts** (a number can't message itself). Copy its **Phone number ID**
+   → `WHATSAPP_PHONE_NUMBER_ID`.
+3. **Message template:** business.facebook.com → WhatsApp Manager → Message
+   templates → Create template:
+   - Category: **Utility** · Name: **`lazydog_new_booking`** · Language: **English**
+   - Body (exactly, with these 5 variables):
+     ```
+     New LazyDog booking {{1}}: {{2}} at {{3}}, {{4}} people, total {{5}} Rs. Please confirm it in the admin dashboard.
+     ```
+   - Sample values: `#LD-60FA770C`, `Sat, 5 Dec 2026`, `08:30`, `3`, `8,100`
+   - Submit and wait until its status is **Approved** (usually minutes).
+4. **Permanent access token:** Meta Business Settings → Users → System
+   users → Add (role Admin) → *Assign assets* → your app (full control) and
+   your WhatsApp account → **Generate new token** with the permissions
+   `whatsapp_business_messaging` and `whatsapp_business_management`, expiry
+   **Never**. → `WHATSAPP_ACCESS_TOKEN`. (The temporary token on the API
+   Setup page expires after 24 hours — don't use it in production.)
+5. Set `WHATSAPP_NOTIFY_TO` to your own number(s), then **Redeploy**.
+6. Make a test booking. If no message arrives, Vercel → Logs → search for
+   `WHATSAPP ALERT` — the line shows Meta's exact error.
+
+Optional overrides: `WHATSAPP_TEMPLATE_NAME` (default `lazydog_new_booking`),
+`WHATSAPP_TEMPLATE_LANGUAGE` (default `en`), `WHATSAPP_API_VERSION`
+(default `v27.0`).

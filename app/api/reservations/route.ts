@@ -3,6 +3,7 @@ import { isAuthed } from "@/lib/auth";
 import { TIME_SLOTS, calcPrice, validateParticipants } from "@/lib/booking";
 import { BookingError, createBooking, getCourse, listReservations, purgeExpiredPersonalData } from "@/lib/db";
 import { sendBookingRequestEmails } from "@/lib/email";
+import { sendNewBookingWhatsApp } from "@/lib/whatsapp";
 import { rateLimit } from "@/lib/rate-limit";
 import { WAIVER_VERSION } from "@/lib/waiver";
 import type { CreateBookingRequest, Participant } from "@/lib/types";
@@ -70,8 +71,19 @@ export async function POST(request: Request) {
       discount: price.discount,
       total_price: price.total,
     });
-    // Booking-request emails (customer + us). Awaited so serverless hosting
-    // doesn't freeze the function mid-send, but a failure never undoes the booking.
+    // Booking-request emails (customer + us) and the WhatsApp alert to us, in
+    // parallel. Awaited so serverless hosting doesn't freeze the function
+    // mid-send, but a failure never undoes the booking.
+    const whatsapp = sendNewBookingWhatsApp({
+      order_ref: result.order_ref,
+      course_date: body.course_date,
+      course_time: body.course_time,
+      number_of_people: participants.length,
+      total_price: price.total,
+    }).catch((e) => {
+      console.error("WHATSAPP ALERT ERROR:", e instanceof Error ? e.message : e);
+      return { ok: false, sent: 0 };
+    });
     const emails = await sendBookingRequestEmails({
       order_ref: result.order_ref,
       customer_name: name,
@@ -89,6 +101,7 @@ export async function POST(request: Request) {
       console.error("BOOKING EMAILS ERROR:", e instanceof Error ? e.message : e);
       return { customer: { ok: false }, admin: { ok: false } };
     });
+    await whatsapp;
 
     // Return only what the confirmation screen needs — no personal data.
     return NextResponse.json(
