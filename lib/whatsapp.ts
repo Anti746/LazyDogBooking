@@ -23,7 +23,7 @@ export interface WhatsAppBookingAlert {
 export type WhatsAppResult = { ok: boolean; sent: number; error?: string };
 
 /** Defaults — must match the template you create in WhatsApp Manager (README). */
-const DEFAULT_TEMPLATE = "lazydog_new_booking";
+const DEFAULT_TEMPLATE = "beach_street_new_booking";
 const DEFAULT_LANGUAGE = "en";
 const DEFAULT_API_VERSION = "v27.0";
 
@@ -53,7 +53,7 @@ function prettyDate(ymd: string): string {
 
 async function sendOne(cfg: NonNullable<ReturnType<typeof config>>, to: string, b: WhatsAppBookingAlert): Promise<string | null> {
   // Template body (5 parameters, in this order):
-  // "New LazyDog booking {{1}}: {{2}} at {{3}}, {{4}} people, total {{5}} Rs.
+  // "New BEACH STREET SURF CLUB booking {{1}}: {{2}} at {{3}}, {{4}} people, total {{5}} Rs.
   //  Please confirm it in the admin dashboard."
   const params = [
     `#${b.order_ref}`,

@@ -14,7 +14,7 @@ import "@fontsource/jetbrains-mono/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LazyDog Surf",
+  title: "BEACH STREET SURF CLUB",
   description: "Book a 1 Day Surf Course in Goa",
 };
 

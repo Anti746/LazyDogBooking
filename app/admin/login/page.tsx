@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function AdminLoginPage() {
@@ -8,6 +8,22 @@ export default function AdminLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  // Where to go after signing in (e.g. the link in a new-booking email).
+  // Only paths inside /admin are accepted, so the link can't send you elsewhere.
+  function nextPath(): string {
+    const next = new URLSearchParams(window.location.search).get("next") ?? "";
+    return /^\/admin\/[A-Za-z0-9/_\-?=&.]*$/.test(next) && !next.startsWith("//") ? next : "/admin/calendar";
+  }
+
+  // Already signed in? Go straight there.
+  useEffect(() => {
+    fetch("/api/login", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => { if (d.authed) router.replace(nextPath()); })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function submit() {
     setLoading(true);
@@ -23,14 +39,14 @@ export default function AdminLoginPage() {
       setError(data.error || "Incorrect password");
       return;
     }
-    router.push("/admin/calendar");
+    router.push(nextPath());
     router.refresh();
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-sand px-5">
       <div className="w-full max-w-sm rounded-card border border-line bg-paper p-8 shadow-sm">
-        <h1 className="mb-1 text-2xl font-bold text-brown-dark">LazyDog Surf</h1>
+        <h1 className="mb-1 text-2xl font-bold text-brown-dark">BEACH STREET SURF CLUB</h1>
         <p className="mb-6 text-ink-soft">Admin sign in</p>
         <input
           type="password"

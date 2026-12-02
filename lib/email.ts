@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Booking emails, sent from the business Gmail account (same address as the
-// Surf Wala project — GMAIL_USER / GMAIL_APP_PASSWORD), labelled "LazyDog".
+// Surf Wala project — GMAIL_USER / GMAIL_APP_PASSWORD), labelled "BEACH STREET SURF CLUB".
 //
 //   1. Booking request  → customer: summary, 50% deposit, bank details, UPI QR
 //   2. Booking request  → us (GMAIL_USER): heads-up that a booking is waiting
@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
+import { DEFAULT_KIDS_AGE_LIMIT, isKid } from "@/lib/booking";
 import { BANK_DETAILS, UPI_QR_IMAGE_URL, depositSplit } from "@/lib/payment";
 import type { Participant } from "@/lib/types";
 
@@ -32,7 +33,7 @@ export interface BookingEmailData {
 
 export type EmailResult = { ok: boolean; error?: string };
 
-const FROM_NAME = "LazyDog Surf";
+const FROM_NAME = "BEACH STREET SURF CLUB";
 
 let cachedTransporter: Transporter | null = null;
 
@@ -95,12 +96,25 @@ function layout(title: string, body: string): string {
   return `<!DOCTYPE html><html><body style="margin:0;padding:24px 12px;background:${C.bg};">
   <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid ${C.line};border-radius:24px 0 24px 0;overflow:hidden;color:${C.ink};">
     <div style="padding:22px 24px;border-bottom:1px solid ${C.line};">
-      <div style="font-size:22px;font-weight:700;letter-spacing:-0.3px;">LazyDog Surf</div>
+      <div style="font-size:22px;font-weight:700;letter-spacing:-0.3px;">BEACH STREET SURF CLUB</div>
       <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.soft};margin-top:4px;">Goa · India — ${esc(title)}</div>
     </div>
     <div style="padding:24px;font-size:14px;line-height:1.6;">${body}</div>
-    <div style="padding:16px 24px;border-top:1px solid ${C.line};font-size:11px;color:${C.soft};">LazyDog Surf · Goa, India</div>
+    <div style="padding:16px 24px;border-top:1px solid ${C.line};font-size:11px;color:${C.soft};">BEACH STREET SURF CLUB · Goa, India</div>
   </div></body></html>`;
+}
+
+function priceLinesHtml(b: BookingEmailData): string {
+  // Adults (12+) pay price_per_person; the rest of the subtotal is kids lessons.
+  const adults = b.participants.filter((p) => !isKid(p.age, { kids_age_limit: DEFAULT_KIDS_AGE_LIMIT })).length;
+  const kids = b.participants.length - adults;
+  const adultPart = adults * b.price_per_person;
+  const kidsPart = b.subtotal - adultPart;
+  const line = (t: string) => `<div style="margin-top:4px;color:${C.soft};font-size:13px;">${t}</div>`;
+  return `<div style="margin-top:6px;">${
+    (adults > 0 ? line(`${adults} × ${rs(b.price_per_person)} (age ${DEFAULT_KIDS_AGE_LIMIT}+) = ${rs(adultPart)}`) : "") +
+    (kids > 0 ? line(`${kids} × ${rs(Math.round(kidsPart / kids))} (kids lesson, under ${DEFAULT_KIDS_AGE_LIMIT}) = ${rs(kidsPart)}`) : "")
+  }</div>`;
 }
 
 function summaryHtml(b: BookingEmailData): string {
@@ -108,14 +122,14 @@ function summaryHtml(b: BookingEmailData): string {
     .map((p, i) => `<div style="color:${C.soft};font-size:13px;">Person ${i + 1} — ${p.gender === "male" ? "Male" : "Female"}, ${p.age} y, ${p.weight_kg} kg, ${p.swimmer ? "swimmer" : "non-swimmer"}</div>`)
     .join("");
   const discount = b.discount > 0
-    ? `<div style="color:${C.accent};font-size:13px;">Group discount (10%) −${rs(b.discount)}</div>`
+    ? `<div style="color:${C.accent};font-size:13px;">Group discount (10% off age ${DEFAULT_KIDS_AGE_LIMIT}+) −${rs(b.discount)}</div>`
     : "";
   return `<div style="border:1px solid ${C.line};border-radius:12px;background:${C.bg};padding:16px;margin:16px 0;">
     <div style="font-weight:700;font-size:15px;">${esc(b.course_name)}</div>
     <div style="color:${C.soft};font-size:13px;margin-bottom:8px;">Ref #${esc(b.order_ref)}</div>
     <div style="font-size:14px;margin-bottom:8px;">${prettyDate(b.course_date)} · ${esc(b.course_time)}</div>
     ${people}
-    <div style="margin-top:10px;color:${C.soft};font-size:13px;">${b.participants.length} × ${rs(b.price_per_person)} = ${rs(b.subtotal)}</div>
+    ${priceLinesHtml(b)}
     ${discount}
     <div style="margin-top:6px;font-weight:700;font-size:15px;">Total: <span style="color:${C.accent};">${rs(b.total_price)}</span></div>
   </div>`;
@@ -141,11 +155,15 @@ function paymentHtml(b: BookingEmailData): string {
 
 // ── 1 + 2: booking request ───────────────────────────────────────────────────
 
-export async function sendBookingRequestEmails(b: BookingEmailData): Promise<{ customer: EmailResult; admin: EmailResult }> {
+/** `adminDashboardUrl` goes ONLY into the notification sent to us — never to the customer. */
+export async function sendBookingRequestEmails(
+  b: BookingEmailData,
+  adminDashboardUrl?: string,
+): Promise<{ customer: EmailResult; admin: EmailResult }> {
   const customerHtml = layout(
     "Reservation request",
     `<p style="font-size:16px;margin-top:0;">Hi ${esc(b.customer_name)},</p>
-     <p>Thanks for booking with LazyDog Surf! We've received your reservation request. Here's a summary:</p>
+     <p>Thanks for booking with BEACH STREET SURF CLUB! We've received your reservation request. Here's a summary:</p>
      ${summaryHtml(b)}
      ${paymentHtml(b)}
      <p style="margin-top:20px;">We'll send you another email as soon as your booking is confirmed.</p>
@@ -161,16 +179,18 @@ export async function sendBookingRequestEmails(b: BookingEmailData): Promise<{ c
         <strong>Phone:</strong> ${esc(b.customer_phone)}<br/>
         <strong>Email:</strong> ${esc(b.customer_email ?? "—")}</p>
      ${summaryHtml(b)}
-     <p>Confirm it in the admin dashboard once the deposit has arrived.</p>`,
+     <p>Confirm it in the admin dashboard once the deposit has arrived.</p>
+     ${adminDashboardUrl ? `<p style="margin:20px 0 4px;"><a href="${esc(adminDashboardUrl)}" style="display:inline-block;background:${C.accent};color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open admin dashboard →</a></p>
+     <p style="color:${C.soft};font-size:12px;">${esc(adminDashboardUrl)}</p>` : ""}`,
   );
 
   const adminAddress = process.env.GMAIL_USER ?? "";
   const [customer, admin] = await Promise.all([
     b.customer_email
-      ? send(b.customer_email, `LazyDog reservation — request received (#${b.order_ref})`, customerHtml, "BOOKING REQUEST EMAIL")
+      ? send(b.customer_email, `BEACH STREET SURF CLUB reservation — request received (#${b.order_ref})`, customerHtml, "BOOKING REQUEST EMAIL")
       : Promise.resolve<EmailResult>({ ok: false, error: "No recipient email" }),
     adminAddress
-      ? send(adminAddress, `New LazyDog reservation #${b.order_ref} — ${b.course_date} ${b.course_time}`, adminHtml, "ADMIN NOTIFICATION EMAIL")
+      ? send(adminAddress, `New BEACH STREET SURF CLUB reservation #${b.order_ref} — ${b.course_date} ${b.course_time}`, adminHtml, "ADMIN NOTIFICATION EMAIL")
       : Promise.resolve<EmailResult>({ ok: false, error: "GMAIL_USER is not configured" }),
   ]);
   return { customer, admin };
@@ -189,5 +209,5 @@ export async function sendBookingConfirmedEmail(b: BookingEmailData): Promise<Em
      <p>The remaining <strong>${rs(balance)}</strong> is payable on the day of the lesson.</p>
      <p>We look forward to seeing you in the water!</p>`,
   );
-  return send(b.customer_email, `LazyDog reservation confirmed (#${b.order_ref})`, html, "BOOKING CONFIRMED EMAIL");
+  return send(b.customer_email, `BEACH STREET SURF CLUB reservation confirmed (#${b.order_ref})`, html, "BOOKING CONFIRMED EMAIL");
 }

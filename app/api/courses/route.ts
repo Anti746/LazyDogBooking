@@ -18,6 +18,7 @@ export async function PATCH(request: Request) {
   return NextResponse.json(await updateCourse({
     name: typeof p.name === "string" && p.name.trim() ? p.name.trim().slice(0, 60) : undefined,
     price: typeof p.price === "number" && Number.isFinite(p.price) && p.price >= 0 ? Math.round(p.price) : undefined,
+    kids_price: typeof p.kids_price === "number" && Number.isFinite(p.kids_price) && p.kids_price >= 0 ? Math.round(p.kids_price) : undefined,
     is_active: typeof p.is_active === "boolean" ? p.is_active : undefined,
   }));
 }

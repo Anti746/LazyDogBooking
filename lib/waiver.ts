@@ -10,12 +10,12 @@
 // unenforceable, which is why clause 6 carves those out.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const WAIVER_VERSION = "2026-11-26.2";
+export const WAIVER_VERSION = "2026-12-02";
 
 export const WAIVER_TITLE = "Acknowledgement of Risk, Release of Liability and Indemnity";
 
 export const WAIVER_CLAUSES: string[] = [
-  "Voluntary participation. I am taking part in the surf lesson provided by LazyDog Surf (\"the Organiser\") voluntarily and of my own free will, on behalf of myself and every person listed in this booking.",
+  "Voluntary participation. I am taking part in the surf lesson provided by BEACH STREET SURF CLUB (\"the Organiser\") voluntarily and of my own free will, on behalf of myself and every person listed in this booking.",
   "Inherent risks. I understand that surfing and water activities carry inherent risks that cannot be eliminated even with reasonable care, including but not limited to: drowning or near-drowning; injury from waves, rip currents, shallow water, reefs, rocks or the sea floor; collision with surfboards, fins, leashes or other people; contact with marine life; sunburn, heat exhaustion and dehydration; and changing weather and sea conditions. I knowingly and freely assume all such risks.",
   "Health and fitness. I confirm that every participant is in good health and physically fit to take part, and has no medical condition, injury, pregnancy or medication that could affect their safety in the water, unless I have told the instructor in person before the lesson starts. I confirm that the swimming ability, age and weight I have given for each participant are true and accurate.",
   "Instructions and conduct. Every participant will follow the instructions of the instructor at all times, wear the equipment provided, and stay within the designated area. The Organiser may refuse or end participation at any time, without refund, if it considers that conditions or a participant's behaviour, health or ability make it unsafe.",

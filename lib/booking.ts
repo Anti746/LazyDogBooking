@@ -29,21 +29,46 @@ export function validateParticipants(list: unknown): string | null {
   return null;
 }
 
-/** Group discount: 10% off everyone when 3 or more people book together.
- *  Everybody takes the same course, so there's no adult / child split. */
+/** Children under KIDS_AGE_LIMIT take the kids lesson (cheaper); from that
+ *  age on, a participant automatically pays the adult price. Both values
+ *  live in the database (course.kids_price / course.kids_age_limit) and are
+ *  editable in Admin → Settings; these are only the fallbacks. */
+export const DEFAULT_KIDS_PRICE = 2000;
+export const DEFAULT_KIDS_AGE_LIMIT = 12;
+
+/** Group discount: 10% off the adult-priced participants when 3 or more of
+ *  them (age 12+) book together. Kids lessons don't count and aren't discounted. */
 export const GROUP_DISCOUNT_RATE = 0.1;
-export const GROUP_DISCOUNT_MIN_PEOPLE = 3;
+export const GROUP_DISCOUNT_MIN_ADULTS = 3;
+
+export interface PricingConfig {
+  price: number;          // adult price per person
+  kids_price: number;     // kids lesson price per child
+  kids_age_limit: number; // under this age → kids price
+}
 
 export interface PriceBreakdown {
   people: number;
+  adults: number;
+  kids: number;
+  adultSubtotal: number;
+  kidsSubtotal: number;
   subtotal: number;
   discount: number;
   total: number;
 }
 
-export function calcPrice(people: number, pricePerPerson: number): PriceBreakdown {
-  const n = Math.max(0, Math.floor(people));
-  const subtotal = n * Math.max(0, pricePerPerson);
-  const discount = n >= GROUP_DISCOUNT_MIN_PEOPLE ? Math.round(subtotal * GROUP_DISCOUNT_RATE) : 0;
-  return { people: n, subtotal, discount, total: subtotal - discount };
+export function isKid(age: number | null | undefined, cfg: Pick<PricingConfig, "kids_age_limit">): boolean {
+  return typeof age === "number" && age < cfg.kids_age_limit;
+}
+
+/** `ages`: one entry per participant; an unknown age (null) is priced as an adult. */
+export function calcPrice(ages: (number | null)[], cfg: PricingConfig): PriceBreakdown {
+  const kids = ages.filter((a) => isKid(a, cfg)).length;
+  const adults = ages.length - kids;
+  const adultSubtotal = adults * Math.max(0, cfg.price);
+  const kidsSubtotal = kids * Math.max(0, cfg.kids_price);
+  const discount = adults >= GROUP_DISCOUNT_MIN_ADULTS ? Math.round(adultSubtotal * GROUP_DISCOUNT_RATE) : 0;
+  const subtotal = adultSubtotal + kidsSubtotal;
+  return { people: ages.length, adults, kids, adultSubtotal, kidsSubtotal, subtotal, discount, total: subtotal - discount };
 }

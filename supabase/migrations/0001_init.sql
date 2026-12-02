@@ -1,7 +1,7 @@
 begin;
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- LazyDog Surf — database schema (Supabase / PostgreSQL)
+-- BEACH STREET SURF CLUB — database schema (Supabase / PostgreSQL)
 --
 -- Run once in Supabase → SQL Editor (or `supabase db push`).
 --

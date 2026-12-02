@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Core types for the LazyDog Surf booking system.
+// Core types for the BEACH STREET SURF CLUB booking system.
 // One product only: the 1 Day Surf Course, booked per person, with two daily
 // time slots. Every participant gives gender, age, weight and swim ability.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -7,8 +7,11 @@
 export interface Course {
   id: string;
   name: string;
-  /** Price per person, in Rs */
+  /** Adult price per person, in Rs (age kids_age_limit and older) */
   price: number;
+  /** Kids lesson price per child, in Rs (younger than kids_age_limit) */
+  kids_price: number;
+  kids_age_limit: number;
   is_active: boolean;
 }
 

@@ -25,6 +25,15 @@ export default function CalendarPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // ?date=YYYY-MM-DD (from the new-booking email) opens that month and day.
+  useEffect(() => {
+    const d = new URLSearchParams(window.location.search).get("date");
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    const [y, m] = d.split("-").map(Number);
+    setMonth(new Date(Date.UTC(y, m - 1, 1)));
+    setSelected(d);
+  }, []);
+
   async function load() {
     setLoading(true);
     // Only fetch the 6 weeks on screen — never the whole customer list.
@@ -166,7 +175,7 @@ export default function CalendarPage() {
                       <ul className="mt-1 space-y-0.5 text-sm text-ink-soft">
                         {r.participants.map((p, i) => (
                           <li key={i}>
-                            #{i + 1} · {p.gender === "male" ? "M" : "F"} · {p.age} y · {p.weight_kg} kg ·{" "}
+                            #{i + 1} · {p.gender === "male" ? "M" : "F"} · {p.age} y{p.age < 12 ? " (kids lesson)" : ""} · {p.weight_kg} kg ·{" "}
                             <span className={p.swimmer ? "" : "font-bold text-rust"}>{p.swimmer ? "swimmer" : "NON-SWIMMER"}</span>
                           </li>
                         ))}

@@ -17,6 +17,14 @@ function todayLocal(offsetDays = 0): string {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Link for the owner's notification email only (never the customer's):
+ *  admin login → the calendar on the booking's day. */
+function adminDashboardUrl(request: Request, courseDate: string): string {
+  const origin = process.env.SITE_URL?.replace(/\/$/, "") || new URL(request.url).origin;
+  // Goes through the login page; after signing in it opens the booking's day.
+  return `${origin}/admin/login?next=${encodeURIComponent(`/admin/calendar?date=${courseDate}`)}`;
+}
+
 // ── GET — admin only: bookings between ?from=YYYY-MM-DD&to=YYYY-MM-DD ─────────
 export async function GET(request: Request) {
   if (!isAuthed(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -55,7 +63,7 @@ export async function POST(request: Request) {
   try {
     const course = await getCourse();
     if (!course.is_active) return NextResponse.json({ error: "Bookings are currently closed." }, { status: 409 });
-    const price = calcPrice(participants.length, course.price);
+    const price = calcPrice(participants.map((p) => p.age), course);
     const result = await createBooking({
       customer_name: name,
       customer_phone: phone,
@@ -97,7 +105,7 @@ export async function POST(request: Request) {
       subtotal: price.subtotal,
       discount: price.discount,
       total_price: price.total,
-    }).catch((e) => {
+    }, adminDashboardUrl(request, body.course_date)).catch((e) => {
       console.error("BOOKING EMAILS ERROR:", e instanceof Error ? e.message : e);
       return { customer: { ok: false }, admin: { ok: false } };
     });
@@ -112,6 +120,12 @@ export async function POST(request: Request) {
     if (err instanceof BookingError) {
       if (err.code === "CAPACITY") return NextResponse.json({ error: `Only ${err.free} spot(s) left for this day (max ${err.cap}/day).`, freeSlots: err.free }, { status: 409 });
       if (err.code === "BOOKINGS_CLOSED") return NextResponse.json({ error: "Bookings are currently closed." }, { status: 409 });
+      if (err.code === "INVALID_PRICE") {
+        // The database computes the price itself. A mismatch with children in
+        // the booking means supabase/migrations/0003_kids_price.sql hasn't run.
+        console.error("RESERVATION CREATE ERROR: create_booking rejected the price — has supabase/migrations/0003_kids_price.sql been run in Supabase?");
+        return NextResponse.json({ error: "We couldn't confirm the price for this booking. Please try again later or contact us." }, { status: 500 });
+      }
       return NextResponse.json({ error: "The price has just changed — please reload the page." }, { status: 409 });
     }
     // Log the error message only — never the request body (personal data).

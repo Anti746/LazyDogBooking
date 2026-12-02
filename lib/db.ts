@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE } from "@/lib/booking";
 import type { Course, Participant, Reservation, ReservationStatus, Settings } from "@/lib/types";
 
 let adminClient: SupabaseClient | undefined;
@@ -23,23 +24,37 @@ function throwDatabaseError(context: string, error: { message: string } | null):
 
 // ── Course & settings ────────────────────────────────────────────────────────
 
-export async function getCourse(): Promise<Course> {
-  const { data, error } = await db().from("course").select("id, name, price, is_active").limit(1).maybeSingle();
-  if (error) throwDatabaseError("Could not load course", error);
-  if (!data) throw new Error("Course configuration is missing.");
-  return data as Course;
+// select("*") + defaults, so the site keeps working even before the
+// 0003_kids_price migration has added the kids columns.
+function normalizeCourse(row: Record<string, unknown>): Course {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    price: Number(row.price),
+    kids_price: typeof row.kids_price === "number" ? row.kids_price : DEFAULT_KIDS_PRICE,
+    kids_age_limit: typeof row.kids_age_limit === "number" ? row.kids_age_limit : DEFAULT_KIDS_AGE_LIMIT,
+    is_active: Boolean(row.is_active),
+  };
 }
 
-export async function updateCourse(patch: Partial<Pick<Course, "name" | "price" | "is_active">>): Promise<Course> {
+export async function getCourse(): Promise<Course> {
+  const { data, error } = await db().from("course").select("*").limit(1).maybeSingle();
+  if (error) throwDatabaseError("Could not load course", error);
+  if (!data) throw new Error("Course configuration is missing.");
+  return normalizeCourse(data);
+}
+
+export async function updateCourse(patch: Partial<Pick<Course, "name" | "price" | "kids_price" | "is_active">>): Promise<Course> {
   const { data, error } = await db()
     .from("course")
     .update({ ...patch, updated_at: new Date().toISOString() })
-    .select("id, name, price, is_active")
+    .eq("id", "one-day")
+    .select("*")
     .limit(1)
     .maybeSingle();
   if (error) throwDatabaseError("Could not update course", error);
   if (!data) throw new Error("Course configuration is missing.");
-  return data as Course;
+  return normalizeCourse(data);
 }
 
 export async function getSettings(): Promise<Settings> {
@@ -53,6 +68,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   const { data, error } = await db()
     .from("settings")
     .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", true)
     .select("max_students_per_day")
     .limit(1)
     .maybeSingle();
@@ -86,7 +102,7 @@ export async function bookedPerDay(monthYYYYMM: string): Promise<Record<string, 
 // ── Bookings ──────────────────────────────────────────────────────────────────
 
 export class BookingError extends Error {
-  constructor(public code: "CAPACITY" | "BOOKINGS_CLOSED" | "PRICE_CHANGED", public free?: number, public cap?: number) {
+  constructor(public code: "CAPACITY" | "BOOKINGS_CLOSED" | "PRICE_CHANGED" | "INVALID_PRICE", public free?: number, public cap?: number) {
     super(code);
   }
 }
@@ -128,6 +144,7 @@ export async function createBooking(booking: NewBooking): Promise<{ id: string; 
     if (capacity) throw new BookingError("CAPACITY", Number(capacity[1]), Number(capacity[2]));
     if (message.includes("BOOKINGS_CLOSED")) throw new BookingError("BOOKINGS_CLOSED");
     if (message.includes("PRICE_CHANGED")) throw new BookingError("PRICE_CHANGED");
+    if (message.includes("INVALID_PRICE")) throw new BookingError("INVALID_PRICE");
     throwDatabaseError("Could not create booking", error);
   }
   if (!data || typeof data !== "object") throw new Error("Booking creation returned no result.");

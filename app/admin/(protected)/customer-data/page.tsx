@@ -23,11 +23,11 @@ export default function CustomerDataPage() {
 
   function exportJson() {
     if (!results) return;
-    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), controller: "LazyDog Surf", bookings: results }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), controller: "BEACH STREET SURF CLUB", bookings: results }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `lazydog-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `beach-street-surf-club-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }

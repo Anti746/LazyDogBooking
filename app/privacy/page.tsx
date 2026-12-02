@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CONTROLLER, PRIVACY_POLICY_UPDATED, RETENTION_MONTHS, isControllerFilledIn } from "@/lib/legal";
 
-export const metadata: Metadata = { title: "Privacy Policy — LazyDog Surf" };
+export const metadata: Metadata = { title: "Privacy Policy — BEACH STREET SURF CLUB" };
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-8 font-heading text-lg font-bold text-slate">{children}</h2>;
@@ -25,7 +25,7 @@ export default function PrivacyPage() {
 
           <H>1. Who we are</H>
           <p>
-            LazyDog Surf is run by {CONTROLLER.name}, {CONTROLLER.address} (&quot;we&quot;). We are the controller of the personal data
+            BEACH STREET SURF CLUB is run by {CONTROLLER.name}, {CONTROLLER.address} (&quot;we&quot;). We are the controller of the personal data
             described below. Contact us about anything in this policy at <strong>{CONTROLLER.email}</strong> or {CONTROLLER.phone}.
           </p>
 

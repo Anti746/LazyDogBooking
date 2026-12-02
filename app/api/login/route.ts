@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE_NAME, adminLoginProblem, checkPassword, createSessionToken, sessionCookieOptions } from "@/lib/auth";
+import { ADMIN_COOKIE_NAME, adminLoginProblem, checkPassword, createSessionToken, isAuthed, sessionCookieOptions } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
+
+/** Is this browser already signed in? (Lets the login page skip the form.) */
+export async function GET(request: Request) {
+  return NextResponse.json({ authed: isAuthed(request) }, { headers: { "Cache-Control": "no-store" } });
+}
 
 export async function POST(request: Request) {
   const problem = adminLoginProblem();

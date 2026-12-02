@@ -1,8 +1,15 @@
-# LazyDog Surf — booking system
+# BEACH STREET SURF CLUB — booking system
 
-Booking page for the **1 Day Surf Course** (3,000 Rs per person, lessons at
-08:30 or 10:00, 10% off when 3+ people book together). Next.js + Supabase
-(PostgreSQL).
+Booking page for the **1 Day Surf Course**, lessons at 08:30 or 10:00:
+
+- **Age 12 and over:** 3,000 Rs per person (adult price)
+- **Kids under 12:** kids lesson, 2,000 Rs per child
+- **Group discount:** 10% off the adult part when 3+ people aged 12+ book
+  together (kids lessons don't count and aren't discounted)
+
+Every participant — adult or child — answers the same questions (gender,
+age, weight, swimmer / non-swimmer); the price follows automatically from the
+age. Prices are editable in Admin → Settings. Next.js + Supabase (PostgreSQL).
 
 - **Customer booking page**: `/`
 - **Privacy Policy**: `/privacy`
@@ -17,6 +24,13 @@ credentials into the app. The schema is defined in
 [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql); the
 nightly retention schedule is in
 [`supabase/migrations/0002_retention_schedule.sql`](supabase/migrations/0002_retention_schedule.sql).
+
+**Kids lesson price — run once:** Supabase → SQL Editor → paste and run
+[`supabase/migrations/0003_kids_price.sql`](supabase/migrations/0003_kids_price.sql).
+It adds the kids price (2,000 Rs, under 12) and updates `create_booking()`,
+which re-checks every price in the database. Until it has run, bookings that
+include a child under 12 are rejected (adult-only bookings keep working) and
+the Vercel logs say which migration is missing. Safe to run more than once.
 
 The current Supabase project is in `us-east-1` (United States). If your legal
 or customer requirements mandate EU data residency, move to an EU-region
@@ -94,14 +108,16 @@ npm run dev                  # http://localhost:3000
 
 ## Emails
 
-Sent from `GMAIL_USER`, labelled "LazyDog Surf" (`lib/email.ts`):
+Sent from `GMAIL_USER`, labelled "BEACH STREET SURF CLUB" (`lib/email.ts`):
 
 1. **Booking request → customer**: summary, 50% deposit, bank details and
-   the UPI QR code (`lib/payment.ts`). Subject: *LazyDog reservation —
+   the UPI QR code (`lib/payment.ts`). Subject: *BEACH STREET SURF CLUB reservation —
    request received*.
 2. **Booking request → you** (`GMAIL_USER`): new booking waiting for
-   confirmation.
-3. **Admin clicks Confirm → customer**: *LazyDog reservation confirmed*.
+   confirmation, with an **Open admin dashboard** button (admin login → the
+   calendar on the booking's day). This link is only in your email, never in
+   the customer's.
+3. **Admin clicks Confirm → customer**: *BEACH STREET SURF CLUB reservation confirmed*.
 
 If sending fails the booking is still saved; the customer's screen and the
 admin calendar say so.
@@ -131,10 +147,10 @@ the time of writing — check Meta's current rate card).
    → `WHATSAPP_PHONE_NUMBER_ID`.
 3. **Message template:** business.facebook.com → WhatsApp Manager → Message
    templates → Create template:
-   - Category: **Utility** · Name: **`lazydog_new_booking`** · Language: **English**
+   - Category: **Utility** · Name: **`beach_street_new_booking`** · Language: **English**
    - Body (exactly, with these 5 variables):
      ```
-     New LazyDog booking {{1}}: {{2}} at {{3}}, {{4}} people, total {{5}} Rs. Please confirm it in the admin dashboard.
+     New BEACH STREET SURF CLUB booking {{1}}: {{2}} at {{3}}, {{4}} people, total {{5}} Rs. Please confirm it in the admin dashboard.
      ```
    - Sample values: `#LD-60FA770C`, `Sat, 5 Dec 2026`, `08:30`, `3`, `8,100`
    - Submit and wait until its status is **Approved** (usually minutes).
@@ -148,6 +164,6 @@ the time of writing — check Meta's current rate card).
 6. Make a test booking. If no message arrives, Vercel → Logs → search for
    `WHATSAPP ALERT` — the line shows Meta's exact error.
 
-Optional overrides: `WHATSAPP_TEMPLATE_NAME` (default `lazydog_new_booking`),
+Optional overrides: `WHATSAPP_TEMPLATE_NAME` (default `beach_street_new_booking`),
 `WHATSAPP_TEMPLATE_LANGUAGE` (default `en`), `WHATSAPP_API_VERSION`
 (default `v27.0`).

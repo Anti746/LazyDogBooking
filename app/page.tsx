@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AGE_MAX, AGE_MIN, GROUP_DISCOUNT_MIN_PEOPLE, MAX_PEOPLE_PER_BOOKING, TIME_SLOTS, WEIGHT_MAX, WEIGHT_MIN, calcPrice } from "@/lib/booking";
+import { AGE_MAX, AGE_MIN, DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE, GROUP_DISCOUNT_MIN_ADULTS, MAX_PEOPLE_PER_BOOKING, TIME_SLOTS, WEIGHT_MAX, WEIGHT_MIN, calcPrice, isKid } from "@/lib/booking";
 import { WAIVER_CHECKBOX_LABEL, WAIVER_CLAUSES, WAIVER_TITLE, WAIVER_VERSION } from "@/lib/waiver";
 import type { PriceBreakdown } from "@/lib/booking";
 import type { Course, Gender } from "@/lib/types";
@@ -73,11 +73,12 @@ function Toggle<T extends string | boolean>({ value, options, onChange, bad }: {
   );
 }
 
-function PriceLines({ price, unit }: { price: PriceBreakdown; unit: number }) {
+function PriceLines({ price, unit, kidsUnit, ageLimit }: { price: PriceBreakdown; unit: number; kidsUnit: number; ageLimit: number }) {
   return (
     <>
-      <p>{price.people} {price.people === 1 ? "person" : "people"} × {unit.toLocaleString()} Rs = {price.subtotal.toLocaleString()} Rs</p>
-      {price.discount > 0 && <p className="text-accent">Group discount (10%) −{price.discount.toLocaleString()} Rs</p>}
+      {price.adults > 0 && <p>{price.adults} × {unit.toLocaleString()} Rs (age {ageLimit}+) = {price.adultSubtotal.toLocaleString()} Rs</p>}
+      {price.kids > 0 && <p>{price.kids} × {kidsUnit.toLocaleString()} Rs (kids lesson, under {ageLimit}) = {price.kidsSubtotal.toLocaleString()} Rs</p>}
+      {price.discount > 0 && <p className="text-accent">Group discount (10% off age {ageLimit}+) −{price.discount.toLocaleString()} Rs</p>}
       <p className="pt-1 text-sm font-semibold text-slate">Total <span className="text-accent">{price.total.toLocaleString()} Rs</span></p>
     </>
   );
@@ -169,7 +170,14 @@ export default function BookingPage() {
   useEffect(() => { setDetailsMsg(null); }, [people, date, time]);
   useEffect(() => { setContactMsg(null); }, [name, phone, email, waiverAccepted]);
 
-  const price = calcPrice(headcount, course?.price ?? 0);
+  // Pricing comes from the database (editable in Admin → Settings).
+  const cfg = {
+    price: course?.price ?? 0,
+    kids_price: course?.kids_price ?? DEFAULT_KIDS_PRICE,
+    kids_age_limit: course?.kids_age_limit ?? DEFAULT_KIDS_AGE_LIMIT,
+  };
+  // People whose age isn't picked yet are shown at the adult price.
+  const price = calcPrice(people.map((p) => p.age), cfg);
 
   function personLabel(i: number): string {
     return `Person ${i + 1}`;
@@ -244,7 +252,7 @@ export default function BookingPage() {
           {/* ── Header ─────────────────────────────────────────────────── */}
           <div className="flex items-center justify-between border-b border-line2 px-6 py-5">
             <div>
-              <h1 className="font-heading text-2xl font-bold leading-none tracking-tight text-slate">LazyDog Surf</h1>
+              <h1 className="font-heading text-2xl font-bold leading-none tracking-tight text-slate">BEACH STREET SURF CLUB</h1>
               <p className="mt-1 font-mono2 text-[10px] uppercase tracking-[0.2em] text-slate-soft">Goa · India</p>
             </div>
             <span className="font-mono2 text-[11px] uppercase tracking-widest text-slate-soft">{stageLabel}</span>
@@ -255,7 +263,10 @@ export default function BookingPage() {
             <div className="space-y-7 p-6">
               <div className="flex items-baseline justify-between rounded-xl border border-line2 bg-surface px-4 py-3">
                 <span className="font-heading text-lg font-bold">{course?.name ?? "1 Day Surf Course"}</span>
-                <span className="font-mono2 text-sm font-semibold text-accent">{course ? `${course.price.toLocaleString()} Rs / person` : "…"}</span>
+                <span className="text-right font-mono2 text-sm font-semibold text-accent">
+                  {course ? `${course.price.toLocaleString()} Rs / person` : "…"}
+                  {course && <span className="block text-[11px] font-medium text-slate-soft">Kids under {cfg.kids_age_limit}: {cfg.kids_price.toLocaleString()} Rs</span>}
+                </span>
               </div>
 
               <div>
@@ -270,7 +281,14 @@ export default function BookingPage() {
                   {people.map((p, i) => {
                     return (
                       <div key={i} id={`person-${i}`} className="space-y-3 rounded-xl border border-line2 p-4">
-                        <p className="font-heading text-base font-bold">{personLabel(i)}</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-heading text-base font-bold">{personLabel(i)}</p>
+                          {p.age !== null && (
+                            <span className={`rounded-md px-2 py-0.5 font-mono2 text-[11px] font-semibold ${isKid(p.age, cfg) ? "bg-accent-ink text-accent" : "bg-surface2 text-slate-soft"}`}>
+                              {isKid(p.age, cfg) ? `Kids lesson · ${cfg.kids_price.toLocaleString()} Rs` : `Adult · ${cfg.price.toLocaleString()} Rs`}
+                            </span>
+                          )}
+                        </div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
                             <span className={labelCls}>Gender</span>
@@ -384,9 +402,9 @@ export default function BookingPage() {
 
               {course && headcount > 0 && (
                 <div className="space-y-1 rounded-xl border border-line2 bg-surface px-4 py-3 font-mono2 text-xs text-slate-soft">
-                  <PriceLines price={price} unit={course.price} />
+                  <PriceLines price={price} unit={cfg.price} kidsUnit={cfg.kids_price} ageLimit={cfg.kids_age_limit} />
                   {price.discount === 0 && (
-                    <p className="text-[11px]">Book {GROUP_DISCOUNT_MIN_PEOPLE}+ people together and get 10% off.</p>
+                    <p className="text-[11px]">Book {GROUP_DISCOUNT_MIN_ADULTS}+ people aged {cfg.kids_age_limit}+ together and get 10% off.</p>
                   )}
                 </div>
               )}
@@ -428,7 +446,7 @@ export default function BookingPage() {
                     {personLabel(i)} — {p.gender === "male" ? "Male" : "Female"}, {p.age} y, {p.weight_kg} kg, {p.swimmer ? "swimmer" : "non-swimmer"}
                   </p>
                 ))}
-                <div className="pt-1"><PriceLines price={price} unit={course?.price ?? 0} /></div>
+                <div className="pt-1"><PriceLines price={price} unit={cfg.price} kidsUnit={cfg.kids_price} ageLimit={cfg.kids_age_limit} /></div>
               </div>
 
               {/* Liability waiver */}
