@@ -447,6 +447,7 @@ export default function BookingPage() {
                   </p>
                 ))}
                 <div className="pt-1"><PriceLines price={price} unit={cfg.price} kidsUnit={cfg.kids_price} ageLimit={cfg.kids_age_limit} /></div>
+                <p className="pt-1 text-[11px]">Payment: the full price (100%) in advance — payment details are sent to your email.</p>
               </div>
 
               {/* Liability waiver */}
@@ -491,13 +492,16 @@ export default function BookingPage() {
               <h2 className="font-heading text-2xl font-bold text-slate">Booking Requested</h2>
               <p className="mx-auto max-w-md text-sm leading-relaxed text-slate-soft">
                 {confirmation?.emailSent
-                  ? <>We&apos;ve emailed you the details and how to pay the 50% deposit to <strong className="text-slate">{email}</strong>. Your reference is #{confirmation.order_ref}.</>
+                  ? <>We&apos;ve emailed you the details and how to pay the full price (100%) to <strong className="text-slate">{email}</strong>. Your reference is #{confirmation.order_ref}.</>
                   : <>We&apos;ll confirm shortly{confirmation ? ` — your reference is #${confirmation.order_ref}` : ""}. We couldn&apos;t send the confirmation email right now — we&apos;ll contact you on {phone}.</>}
               </p>
               {confirmation && (
-                <p className="font-mono2 text-lg font-semibold text-slate">
-                  Total <span className="text-accent">{confirmation.total.toLocaleString()} Rs</span>
-                </p>
+                <div className="mx-auto max-w-md rounded-xl border border-accent bg-accent-ink px-4 py-3">
+                  <p className="font-mono2 text-lg font-semibold text-slate">
+                    To pay (100%): <span className="text-accent">{confirmation.total.toLocaleString()} Rs</span>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-soft">The full price is paid in advance — your booking is confirmed once the payment arrives.</p>
+                </div>
               )}
               <button onClick={resetAll} className="mt-2 rounded-md bg-slate px-6 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent">
                 Make Another Booking

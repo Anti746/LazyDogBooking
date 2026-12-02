@@ -110,7 +110,7 @@ npm run dev                  # http://localhost:3000
 
 Sent from `GMAIL_USER`, labelled "BEACH STREET SURF CLUB" (`lib/email.ts`):
 
-1. **Booking request → customer**: summary, 50% deposit, bank details and
+1. **Booking request → customer**: summary, full payment (100%), bank details and
    the UPI QR code (`lib/payment.ts`). Subject: *BEACH STREET SURF CLUB reservation —
    request received*.
 2. **Booking request → you** (`GMAIL_USER`): new booking waiting for

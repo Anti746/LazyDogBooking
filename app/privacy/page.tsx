@@ -42,7 +42,7 @@ export default function PrivacyPage() {
 
           <H>3. Why we use it, and on what legal basis</H>
           <ul className="list-disc space-y-1 pl-5">
-            <li><strong>To provide the surf lesson you booked</strong> — confirming the booking, emailing you the booking summary and deposit payment details, contacting you about it, and choosing the right board, wetsuit and group for each participant. Legal basis: performance of a contract (GDPR Art. 6(1)(b)).</li>
+            <li><strong>To provide the surf lesson you booked</strong> — confirming the booking, emailing you the booking summary and payment details, contacting you about it, and choosing the right board, wetsuit and group for each participant. Legal basis: performance of a contract (GDPR Art. 6(1)(b)).</li>
             <li><strong>To keep participants safe</strong> — age, weight and swimming ability tell the instructor how to run the lesson safely. Legal basis: performance of a contract (Art. 6(1)(b)) and our legitimate interest in running safe lessons (Art. 6(1)(f)).</li>
             <li><strong>To keep a record that the liability waiver was accepted</strong>, and to establish or defend legal claims. Legal basis: our legitimate interest (Art. 6(1)(f)).</li>
           </ul>

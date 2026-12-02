@@ -1,10 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Deposit and payment details shown in the booking-request email.
+// Payment details shown in the booking-request email.
+// The full price (100%) is paid in advance to secure the booking.
 // Same account and UPI QR code as in the Surf Wala project.
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** Share of the total paid up front to secure the booking. */
-export const DEPOSIT_RATE = 0.5;
 
 export const BANK_DETAILS: { label: string; value: string }[] = [
   { label: "Account holder", value: "DEKO BOKO ADVENTURES LLP" },
@@ -18,8 +16,3 @@ export const BANK_DETAILS: { label: string; value: string }[] = [
 
 /** UPI payment QR code (image hosted on Vercel Blob). */
 export const UPI_QR_IMAGE_URL = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/222-Ue0bGicvKUtcUzaoWeCYBjz5CK09ah.jpg";
-
-export function depositSplit(total: number): { deposit: number; balance: number } {
-  const deposit = Math.round(total * DEPOSIT_RATE);
-  return { deposit, balance: total - deposit };
-}

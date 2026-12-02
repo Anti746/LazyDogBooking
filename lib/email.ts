@@ -2,7 +2,7 @@
 // Booking emails, sent from the business Gmail account (same address as the
 // Surf Wala project — GMAIL_USER / GMAIL_APP_PASSWORD), labelled "BEACH STREET SURF CLUB".
 //
-//   1. Booking request  → customer: summary, 50% deposit, bank details, UPI QR
+//   1. Booking request  → customer: summary, full payment (100%), bank details, UPI QR
 //   2. Booking request  → us (GMAIL_USER): heads-up that a booking is waiting
 //   3. Booking confirmed (admin clicks Confirm) → customer
 //
@@ -13,7 +13,7 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { DEFAULT_KIDS_AGE_LIMIT, isKid } from "@/lib/booking";
-import { BANK_DETAILS, UPI_QR_IMAGE_URL, depositSplit } from "@/lib/payment";
+import { BANK_DETAILS, UPI_QR_IMAGE_URL } from "@/lib/payment";
 import type { Participant } from "@/lib/types";
 
 export interface BookingEmailData {
@@ -136,15 +136,14 @@ function summaryHtml(b: BookingEmailData): string {
 }
 
 function paymentHtml(b: BookingEmailData): string {
-  const { deposit, balance } = depositSplit(b.total_price);
   const rows = BANK_DETAILS.map((d) => `<div><strong>${esc(d.label)}:</strong> ${esc(d.value)}</div>`).join("");
   return `<div style="background:${C.accentBg};border:1px solid ${C.accent};border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14px;">
-      Your booking is <strong>pending confirmation</strong> — a deposit of <strong>50% (${rs(deposit)})</strong> is required to secure it.
+      Your booking is <strong>pending confirmation</strong> — please pay the <strong>full price (100%): ${rs(b.total_price)}</strong> to secure it.
       Please include your booking reference <strong>#${esc(b.order_ref)}</strong> with the payment.<br/>
-      The remaining <strong>50% (${rs(balance)})</strong> is payable on the day of the lesson.
+      We'll confirm your booking as soon as the payment arrives.
     </div>
     <div style="border:1px solid ${C.line};border-radius:12px;padding:16px;margin-top:12px;font-size:13px;line-height:1.6;">
-      <div style="font-weight:700;font-size:15px;margin-bottom:8px;">Deposit payment details</div>
+      <div style="font-weight:700;font-size:15px;margin-bottom:8px;">Payment details</div>
       ${rows}
       <div style="text-align:center;margin-top:16px;">
         <img src="${UPI_QR_IMAGE_URL}" alt="UPI payment QR code" width="260" style="display:block;width:260px;max-width:100%;height:auto;margin:0 auto;border:1px solid ${C.line};" />
@@ -179,7 +178,7 @@ export async function sendBookingRequestEmails(
         <strong>Phone:</strong> ${esc(b.customer_phone)}<br/>
         <strong>Email:</strong> ${esc(b.customer_email ?? "—")}</p>
      ${summaryHtml(b)}
-     <p>Confirm it in the admin dashboard once the deposit has arrived.</p>
+     <p>Confirm it in the admin dashboard once the full payment has arrived.</p>
      ${adminDashboardUrl ? `<p style="margin:20px 0 4px;"><a href="${esc(adminDashboardUrl)}" style="display:inline-block;background:${C.accent};color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open admin dashboard →</a></p>
      <p style="color:${C.soft};font-size:12px;">${esc(adminDashboardUrl)}</p>` : ""}`,
   );
@@ -200,13 +199,12 @@ export async function sendBookingRequestEmails(
 
 export async function sendBookingConfirmedEmail(b: BookingEmailData): Promise<EmailResult> {
   if (!b.customer_email) return { ok: false, error: "No recipient email" };
-  const { balance } = depositSplit(b.total_price);
   const html = layout(
     "Reservation confirmed",
     `<p style="font-size:16px;margin-top:0;">Hi ${esc(b.customer_name)},</p>
-     <p>Thank you for paying the deposit — your reservation is now <strong>confirmed</strong>.</p>
+     <p>Thank you for your payment — your reservation is now <strong>confirmed</strong>.</p>
      ${summaryHtml(b)}
-     <p>The remaining <strong>${rs(balance)}</strong> is payable on the day of the lesson.</p>
+     <p>Your booking is <strong>paid in full (${rs(b.total_price)})</strong> — nothing more to pay on the day.</p>
      <p>We look forward to seeing you in the water!</p>`,
   );
   return send(b.customer_email, `BEACH STREET SURF CLUB reservation confirmed (#${b.order_ref})`, html, "BOOKING CONFIRMED EMAIL");
