@@ -47,9 +47,9 @@ export default async function LandingPage() {
               height={1200}
               className="aspect-[4/3] w-full object-cover sm:aspect-[3/2]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate/80 via-slate/10 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-6">
-              <h1 className="text-[2.6rem] leading-[0.95] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] sm:text-6xl"><BrandName twoLines /></h1>
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(20,23,26,0.55),rgba(20,23,26,0.05)_50%,transparent)]" />
+            <div className="absolute inset-x-0 top-0 px-[22px] py-5">
+              <h1 className="text-[2rem] leading-[0.95] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] sm:text-[2.8rem]"><BrandName twoLines /></h1>
               <p className="mt-2 font-mono2 text-[11px] uppercase tracking-[0.2em] text-white/80">Goa · India</p>
             </div>
           </div>
