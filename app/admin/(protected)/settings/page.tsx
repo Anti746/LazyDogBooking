@@ -34,19 +34,15 @@ export default function SettingsPage() {
       {savedMsg && <div className="rounded-xl bg-sage-soft px-4 py-2 font-semibold text-sage-dark">{savedMsg}</div>}
 
       <section className="rounded-card border border-line bg-paper p-5">
-        <h2 className="mb-4 text-lg font-bold">Course</h2>
+        <h2 className="mb-4 text-lg font-bold">Lessons</h2>
         {course && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_auto_auto] sm:items-end">
             <label className="block text-sm">
-              <span className="mb-1 block font-semibold text-ink-soft">Name</span>
-              <input className="input" value={course.name} onChange={(e) => setCourse({ ...course, name: e.target.value })} />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-semibold text-ink-soft">Adult price (Rs, age {course.kids_age_limit}+)</span>
+              <span className="mb-1 block font-semibold text-ink-soft">Adult Lesson (Rs, age {course.kids_age_limit}+)</span>
               <input type="number" min={0} className="input w-36" value={course.price} onChange={(e) => setCourse({ ...course, price: Number(e.target.value) })} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-semibold text-ink-soft">Kids lesson (Rs, under {course.kids_age_limit})</span>
+              <span className="mb-1 block font-semibold text-ink-soft">Kids Lesson (Rs, under {course.kids_age_limit})</span>
               <input type="number" min={0} className="input w-36" value={course.kids_price} onChange={(e) => setCourse({ ...course, kids_price: Number(e.target.value) })} />
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm">

@@ -15,7 +15,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "BEACH STREET SURF CLUB",
-  description: "Book a 1 Day Surf Course in Goa",
+  description: "Surf lessons in Goa — Adult Lesson and Kids Lesson. Book online.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

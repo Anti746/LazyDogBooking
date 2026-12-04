@@ -13,7 +13,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-surface font-sans2 text-slate">
       <div className="mx-auto max-w-2xl px-5 py-10">
         <div className="rounded-tl-[32px] rounded-br-[32px] border border-line2 bg-white p-6 text-sm leading-relaxed text-slate-soft sm:p-8">
-          <Link href="/" className="font-mono2 text-[11px] uppercase tracking-widest text-slate-soft hover:text-accent">← Back to booking</Link>
+          <Link href="/book" className="font-mono2 text-[11px] uppercase tracking-widest text-slate-soft hover:text-accent">← Back to booking</Link>
           <h1 className="mt-4 font-heading text-2xl font-bold text-slate">Privacy Policy</h1>
           <p className="mt-1 font-mono2 text-[11px] uppercase tracking-widest">Last updated {PRIVACY_POLICY_UPDATED}</p>
 

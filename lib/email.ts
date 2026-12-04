@@ -112,8 +112,8 @@ function priceLinesHtml(b: BookingEmailData): string {
   const kidsPart = b.subtotal - adultPart;
   const line = (t: string) => `<div style="margin-top:4px;color:${C.soft};font-size:13px;">${t}</div>`;
   return `<div style="margin-top:6px;">${
-    (adults > 0 ? line(`${adults} × ${rs(b.price_per_person)} (age ${DEFAULT_KIDS_AGE_LIMIT}+) = ${rs(adultPart)}`) : "") +
-    (kids > 0 ? line(`${kids} × ${rs(Math.round(kidsPart / kids))} (kids lesson, under ${DEFAULT_KIDS_AGE_LIMIT}) = ${rs(kidsPart)}`) : "")
+    (adults > 0 ? line(`${adults} × Adult Lesson (${rs(b.price_per_person)}) = ${rs(adultPart)}`) : "") +
+    (kids > 0 ? line(`${kids} × Kids Lesson (${rs(Math.round(kidsPart / kids))}) = ${rs(kidsPart)}`) : "")
   }</div>`;
 }
 
@@ -125,7 +125,7 @@ function summaryHtml(b: BookingEmailData): string {
     ? `<div style="color:${C.accent};font-size:13px;">Group discount (10% off age ${DEFAULT_KIDS_AGE_LIMIT}+) −${rs(b.discount)}</div>`
     : "";
   return `<div style="border:1px solid ${C.line};border-radius:12px;background:${C.bg};padding:16px;margin:16px 0;">
-    <div style="font-weight:700;font-size:15px;">${esc(b.course_name)}</div>
+    <div style="font-weight:700;font-size:15px;">Surf lesson</div>
     <div style="color:${C.soft};font-size:13px;margin-bottom:8px;">Ref #${esc(b.order_ref)}</div>
     <div style="font-size:14px;margin-bottom:8px;">${prettyDate(b.course_date)} · ${esc(b.course_time)}</div>
     ${people}
