@@ -5,6 +5,9 @@
 //   1. Booking request  → customer: summary, full payment (100%), bank details, UPI QR
 //   2. Booking request  → us (GMAIL_USER): heads-up that a booking is waiting
 //   3. Booking confirmed (admin clicks Confirm) → customer
+//   4. Waitlist: the day was full → customer is told they're on the waitlist
+//      (nothing to pay); when a spot opens and the admin clicks "Offer spot",
+//      the customer gets the payment email.
 //
 // Emails are best-effort: a failure is logged and reported back, but never
 // undoes or blocks the booking itself. Every value from the customer is
@@ -29,6 +32,8 @@ export interface BookingEmailData {
   subtotal: number;
   discount: number;
   total_price: number;
+  /** The day was full — the booking is on the waitlist, nothing to pay yet. */
+  waitlist?: boolean;
 }
 
 export type EmailResult = { ok: boolean; error?: string };
@@ -162,6 +167,7 @@ export async function sendBookingRequestEmails(
   b: BookingEmailData,
   adminDashboardUrl?: string,
 ): Promise<{ customer: EmailResult; admin: EmailResult }> {
+  if (b.waitlist) return sendWaitlistEmails(b, adminDashboardUrl);
   const customerHtml = layout(
     "Reservation request",
     `<p style="font-size:16px;margin-top:0;">Hi ${esc(b.customer_name)},</p>
@@ -196,6 +202,66 @@ export async function sendBookingRequestEmails(
       : Promise.resolve<EmailResult>({ ok: false, error: "GMAIL_USER is not configured" }),
   ]);
   return { customer, admin };
+}
+
+// ── 4: waitlist ───────────────────────────────────────────────────────────────
+
+function adminButtonHtml(url?: string): string {
+  return url
+    ? `<p style="margin:20px 0 4px;"><a href="${esc(url)}" style="display:inline-block;background:${C.accent};color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open admin dashboard →</a></p>
+     <p style="color:${C.soft};font-size:12px;">${esc(url)}</p>`
+    : "";
+}
+
+async function sendWaitlistEmails(b: BookingEmailData, adminDashboardUrl?: string): Promise<{ customer: EmailResult; admin: EmailResult }> {
+  const customerHtml = layout(
+    "You're on the waitlist",
+    `<p style="font-size:16px;margin-top:0;">Hi ${esc(b.customer_name)},</p>
+     <p>Thanks for booking with BEACH STREET SURF CLUB! Unfortunately this day is already <strong>fully booked</strong>, so we've put you on our <strong>waitlist</strong>:</p>
+     ${summaryHtml(b)}
+     <div style="background:${C.accentBg};border:1px solid ${C.accent};border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14px;">
+       <strong>Please don't pay anything yet.</strong> As soon as a spot opens up for this day, we'll email you with the payment details.
+     </div>
+     <p style="margin-top:20px;">If your plans change, just reply to this email and we'll take you off the waitlist.</p>
+     <p style="color:${C.soft};font-size:12px;">Being on the waitlist doesn't guarantee a spot.</p>`,
+  );
+
+  const adminHtml = layout(
+    "New waitlist booking",
+    `<p style="margin-top:0;">This day is full — a new booking was added to the <strong>waitlist</strong>. The customer hasn't been asked to pay.</p>
+     <p><strong>Customer:</strong> ${esc(b.customer_name)}<br/>
+        <strong>Phone:</strong> ${esc(b.customer_phone)}<br/>
+        <strong>Email:</strong> ${esc(b.customer_email ?? "—")}</p>
+     ${summaryHtml(b)}
+     <p>If a spot opens up, click <strong>Offer spot</strong> in the admin dashboard — the customer then gets the payment email.</p>
+     ${adminButtonHtml(adminDashboardUrl)}`,
+  );
+
+  const adminAddress = process.env.GMAIL_USER ?? "";
+  const [customer, admin] = await Promise.all([
+    b.customer_email
+      ? send(b.customer_email, `BEACH STREET SURF CLUB — you're on the waitlist (#${b.order_ref})`, customerHtml, "WAITLIST EMAIL")
+      : Promise.resolve<EmailResult>({ ok: false, error: "No recipient email" }),
+    adminAddress
+      ? send(adminAddress, `WAITLIST — BEACH STREET SURF CLUB #${b.order_ref} — ${b.course_date} ${b.course_time}`, adminHtml, "ADMIN WAITLIST EMAIL")
+      : Promise.resolve<EmailResult>({ ok: false, error: "GMAIL_USER is not configured" }),
+  ]);
+  return { customer, admin };
+}
+
+/** A spot opened up and the admin offered it — the customer can now pay. */
+export async function sendSpotAvailableEmail(b: BookingEmailData): Promise<EmailResult> {
+  if (!b.customer_email) return { ok: false, error: "No recipient email" };
+  const html = layout(
+    "A spot is free for you",
+    `<p style="font-size:16px;margin-top:0;">Hi ${esc(b.customer_name)},</p>
+     <p>Good news — a spot has opened up and your place is now <strong>reserved</strong>:</p>
+     ${summaryHtml(b)}
+     ${paymentHtml(b)}
+     <p style="margin-top:20px;">We'll send you another email as soon as your booking is confirmed.</p>
+     <p>See you in the water!</p>`,
+  );
+  return send(b.customer_email, `BEACH STREET SURF CLUB — a spot is free for you (#${b.order_ref})`, html, "SPOT AVAILABLE EMAIL");
 }
 
 // ── 3: booking confirmed ─────────────────────────────────────────────────────

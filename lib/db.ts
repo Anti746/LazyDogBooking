@@ -14,6 +14,9 @@ function db(): SupabaseClient {
 
   adminClient = createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    // Never let Next.js cache database reads (its fetch cache would otherwise
+    // keep serving old availability, prices and bookings).
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
   });
   return adminClient;
 }
@@ -88,7 +91,8 @@ export async function bookedPerDay(monthYYYYMM: string): Promise<Record<string, 
     .select("course_date, number_of_people")
     .gte("course_date", firstDay)
     .lt("course_date", nextMonth)
-    .neq("status", "cancelled");
+    // Only guaranteed spots count — waitlisted people don't take a place.
+    .in("status", ["pending", "confirmed"]);
   if (error) throwDatabaseError("Could not load availability", error);
 
   const booked: Record<string, number> = {};
@@ -122,7 +126,15 @@ export interface NewBooking {
   total_price: number;
 }
 
-export async function createBooking(booking: NewBooking): Promise<{ id: string; order_ref: string; total_price: number }> {
+export interface CreatedBooking {
+  id: string;
+  order_ref: string;
+  total_price: number;
+  /** "waitlist" when the day was already full (needs supabase/migrations/0004_waitlist.sql). */
+  status: "pending" | "waitlist";
+}
+
+export async function createBooking(booking: NewBooking): Promise<CreatedBooking> {
   const { data, error } = await db().rpc("create_booking", {
     p_customer_name: booking.customer_name,
     p_customer_phone: booking.customer_phone,
@@ -148,7 +160,8 @@ export async function createBooking(booking: NewBooking): Promise<{ id: string; 
     throwDatabaseError("Could not create booking", error);
   }
   if (!data || typeof data !== "object") throw new Error("Booking creation returned no result.");
-  return data as { id: string; order_ref: string; total_price: number };
+  const row = data as Omit<CreatedBooking, "status"> & { status?: string };
+  return { ...row, status: row.status === "waitlist" ? "waitlist" : "pending" };
 }
 
 type ReservationRow = Omit<Reservation, "participants"> & {
@@ -200,6 +213,19 @@ export async function setReservationStatus(id: string, status: ReservationStatus
     .maybeSingle();
   if (error) throwDatabaseError("Could not update reservation", error);
   return Boolean(data);
+}
+
+/** People holding a guaranteed spot (pending + confirmed) on a day. */
+export async function bookedOnDay(date: string, excludeId?: string): Promise<number> {
+  let query = db()
+    .from("reservations")
+    .select("id, number_of_people")
+    .eq("course_date", date)
+    .in("status", ["pending", "confirmed"]);
+  if (excludeId) query = query.neq("id", excludeId);
+  const { data, error } = await query;
+  if (error) throwDatabaseError("Could not load the day's bookings", error);
+  return (data ?? []).reduce((sum, row) => sum + Number(row.number_of_people), 0);
 }
 
 export async function deleteReservation(id: string): Promise<boolean> {

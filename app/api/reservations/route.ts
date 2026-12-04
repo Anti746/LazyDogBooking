@@ -84,6 +84,7 @@ export async function POST(request: Request) {
     // mid-send, but a failure never undoes the booking.
     const whatsapp = sendNewBookingWhatsApp({
       order_ref: result.order_ref,
+      waitlist: result.status === "waitlist",
       course_date: body.course_date,
       course_time: body.course_time,
       number_of_people: participants.length,
@@ -105,6 +106,7 @@ export async function POST(request: Request) {
       subtotal: price.subtotal,
       discount: price.discount,
       total_price: price.total,
+      waitlist: result.status === "waitlist",
     }, adminDashboardUrl(request, body.course_date)).catch((e) => {
       console.error("BOOKING EMAILS ERROR:", e instanceof Error ? e.message : e);
       return { customer: { ok: false }, admin: { ok: false } };
@@ -113,7 +115,7 @@ export async function POST(request: Request) {
 
     // Return only what the confirmation screen needs — no personal data.
     return NextResponse.json(
-      { reservation: { order_ref: result.order_ref, total_price: result.total_price }, emailSent: emails.customer.ok },
+      { reservation: { order_ref: result.order_ref, total_price: result.total_price, status: result.status }, emailSent: emails.customer.ok },
       { status: 201 },
     );
   } catch (err) {

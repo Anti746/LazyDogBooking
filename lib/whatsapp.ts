@@ -14,6 +14,8 @@ import "server-only";
 
 export interface WhatsAppBookingAlert {
   order_ref: string;
+  /** Day was full — the booking went on the waitlist. */
+  waitlist?: boolean;
   course_date: string; // YYYY-MM-DD
   course_time: string;
   number_of_people: number;
@@ -56,7 +58,7 @@ async function sendOne(cfg: NonNullable<ReturnType<typeof config>>, to: string, 
   // "New BEACH STREET SURF CLUB booking {{1}}: {{2}} at {{3}}, {{4}} people, total {{5}} Rs.
   //  Please confirm it in the admin dashboard."
   const params = [
-    `#${b.order_ref}`,
+    b.waitlist ? `#${b.order_ref} (WAITLIST — day is full)` : `#${b.order_ref}`,
     prettyDate(b.course_date),
     b.course_time,
     String(b.number_of_people),

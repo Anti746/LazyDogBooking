@@ -142,12 +142,10 @@ export default function BookingPage() {
   }, [windowDates]);
 
   const freeOn = (d: string) => dayInfo[d]?.free ?? cap;
-
-  // A previously picked day may no longer fit if the group grew.
-  useEffect(() => {
-    if (date && freeOn(date) < headcount) setDate("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headcount]);
+  // A day that can't fit the whole group is still bookable — onto the waitlist.
+  // (The server decides for sure; this only drives what the page shows.)
+  const isWaitlistDay = (d: string) => freeOn(d) < Math.max(1, headcount);
+  const waitlist = !!date && isWaitlistDay(date);
 
   function windowLabel(): string {
     const fmt = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -166,7 +164,7 @@ export default function BookingPage() {
   const [detailsMsg, setDetailsMsg] = useState<string | null>(null);
   const [contactMsg, setContactMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmation, setConfirmation] = useState<{ order_ref: string; total: number; emailSent: boolean } | null>(null);
+  const [confirmation, setConfirmation] = useState<{ order_ref: string; total: number; emailSent: boolean; waitlist: boolean } | null>(null);
 
   useEffect(() => { setDetailsMsg(null); }, [people, date, time]);
   useEffect(() => { setContactMsg(null); }, [name, phone, email, waiverAccepted]);
@@ -222,7 +220,7 @@ export default function BookingPage() {
       });
       const data = await res.json();
       if (!res.ok) return setContactMsg(data.error || "Something went wrong. Please try again.");
-      setConfirmation({ order_ref: data.reservation.order_ref, total: data.reservation.total_price, emailSent: !!data.emailSent });
+      setConfirmation({ order_ref: data.reservation.order_ref, total: data.reservation.total_price, emailSent: !!data.emailSent, waitlist: data.reservation.status === "waitlist" });
       setStage("completed");
     } catch {
       setContactMsg("Could not submit — please check your connection and try again.");
@@ -371,26 +369,33 @@ export default function BookingPage() {
                     <div className="grid grid-cols-7 gap-1.5">
                       {Array.from({ length: (new Date(windowDates[0] + "T00:00:00").getDay() + 6) % 7 }).map((_, i) => <div key={`e${i}`} />)}
                       {windowDates.map((d) => {
-                        const free = freeOn(d);
-                        const disabled = free < Math.max(1, headcount);
+                        const onWaitlist = isWaitlistDay(d);
                         const isSelected = d === date;
                         const dayNum = Number(d.slice(-2));
                         const monthShort = dayNum === 1 ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { month: "short" }) : null;
                         let cls = "relative flex aspect-square flex-col items-center justify-center rounded-md border font-mono2 text-xs font-medium transition-all duration-150 ";
-                        if (disabled) cls += "cursor-not-allowed border-transparent bg-surface2 text-slate-soft/40";
-                        else if (isSelected) cls += "border-accent bg-accent text-white ring-2 ring-accent ring-offset-2";
+                        if (isSelected) cls += "border-accent bg-accent text-white ring-2 ring-accent ring-offset-2";
+                        else if (onWaitlist) cls += "border-dashed border-line2 bg-surface2 text-slate-soft hover:border-accent hover:text-accent";
                         else cls += "border-line2 text-slate hover:-translate-y-0.5 hover:border-accent hover:text-accent";
                         return (
-                          <button key={d} type="button" disabled={disabled} onClick={() => setDate(d)} className={cls} title={disabled ? "Not enough free spots" : `${free} spot(s) left`}>
+                          <button key={d} type="button" onClick={() => setDate(d)} className={cls} title={onWaitlist ? "Fully booked — join the waitlist" : undefined}>
                             {isSelected && <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate text-[9px] font-bold text-white">✓</span>}
                             <span>{dayNum}</span>
-                            <span className={`mt-0.5 text-[8px] leading-none ${isSelected ? "text-white/80" : "opacity-60"}`}>{monthShort ?? (disabled ? "full" : `${free} left`)}</span>
+                            <span className={`mt-0.5 text-[8px] leading-none ${isSelected ? "text-white/80" : "opacity-60"}`}>{monthShort ?? (onWaitlist ? "waitlist" : "\u00a0")}</span>
                           </button>
                         );
                       })}
                     </div>
                   )}
                 </div>
+                {waitlist && (
+                  <div className="mt-3 rounded-xl border border-accent bg-accent-ink px-4 py-3 text-sm text-slate">
+                    <p className="font-semibold">{prettyDate(date)} is fully booked.</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-soft">
+                      You can still book — you&apos;ll go on our <strong className="text-slate">waitlist</strong>. No payment now; if a spot opens up, we&apos;ll email you right away with the payment details. Or pick another day.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -451,14 +456,18 @@ export default function BookingPage() {
               </div>
 
               <div className="space-y-1.5 rounded-xl border border-line2 bg-surface p-4 font-mono2 text-xs text-slate-soft">
-                <p className="text-sm font-semibold text-slate">Surf lesson · {prettyDate(date)} · {time}</p>
+                <p className="text-sm font-semibold text-slate">Surf lesson · {prettyDate(date)} · {time}{waitlist && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-white">Waitlist</span>}</p>
                 {people.map((p, i) => (
                   <p key={i}>
                     {personLabel(i)} — {p.gender === "male" ? "Male" : "Female"}, {p.age} y, {p.weight_kg} kg, {p.swimmer ? "swimmer" : "non-swimmer"}
                   </p>
                 ))}
                 <div className="pt-1"><PriceLines price={price} unit={cfg.price} kidsUnit={cfg.kids_price} ageLimit={cfg.kids_age_limit} /></div>
-                <p className="pt-1 text-[11px]">Payment: the full price (100%) in advance — payment details are sent to your email.</p>
+                <p className="pt-1 text-[11px]">
+                  {waitlist
+                    ? "This day is full — you're joining the waitlist. Nothing to pay now; if a spot opens up, we'll email you the payment details (full price, 100%)."
+                    : "Payment: the full price (100%) in advance — payment details are sent to your email."}
+                </p>
               </div>
 
               {/* Liability waiver */}
@@ -484,7 +493,7 @@ export default function BookingPage() {
                   ← Back
                 </button>
                 <button onClick={submit} disabled={submitting} className="flex-1 rounded-md bg-accent px-5 py-4 text-base font-bold text-white transition-all duration-150 hover:-translate-y-0.5 hover:bg-slate disabled:cursor-wait disabled:opacity-70">
-                  {submitting ? "Submitting…" : "Confirm Booking"}
+                  {submitting ? "Submitting…" : waitlist ? "Join Waitlist" : "Confirm Booking"}
                 </button>
               </div>
               <p className="text-center text-xs text-slate-soft">
@@ -500,7 +509,19 @@ export default function BookingPage() {
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-accent-ink">
                 <span className="font-heading text-2xl font-bold text-accent">✓</span>
               </div>
-              <h2 className="font-heading text-2xl font-bold text-slate">Booking Requested</h2>
+              <h2 className="font-heading text-2xl font-bold text-slate">{confirmation?.waitlist ? "You're on the Waitlist" : "Booking Requested"}</h2>
+              {confirmation?.waitlist ? (
+                <>
+                  <p className="mx-auto max-w-md text-sm leading-relaxed text-slate-soft">
+                    {prettyDate(date)} is fully booked, so we&apos;ve put you on the waitlist. Your reference is #{confirmation.order_ref}.
+                    {" "}If a spot opens up, we&apos;ll {confirmation.emailSent ? <>email you at <strong className="text-slate">{email}</strong></> : <>contact you on {phone}</>} with the payment details.
+                  </p>
+                  <div className="mx-auto max-w-md rounded-xl border border-accent bg-accent-ink px-4 py-3">
+                    <p className="font-mono2 text-lg font-semibold text-slate">Nothing to pay now</p>
+                    <p className="mt-1 text-xs text-slate-soft">Being on the waitlist doesn&apos;t guarantee a spot — please don&apos;t pay until we tell you a place is free.</p>
+                  </div>
+                </>
+              ) : (<>
               <p className="mx-auto max-w-md text-sm leading-relaxed text-slate-soft">
                 {confirmation?.emailSent
                   ? <>We&apos;ve emailed you the details and how to pay the full price (100%) to <strong className="text-slate">{email}</strong>. Your reference is #{confirmation.order_ref}.</>
@@ -514,6 +535,7 @@ export default function BookingPage() {
                   <p className="mt-1 text-xs text-slate-soft">The full price is paid in advance — your booking is confirmed once the payment arrives.</p>
                 </div>
               )}
+              </>)}
               <button onClick={resetAll} className="mt-2 rounded-md bg-slate px-6 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent">
                 Make Another Booking
               </button>

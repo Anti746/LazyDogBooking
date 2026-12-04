@@ -7,8 +7,9 @@ function ymd(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
-const STATUS_LABEL: Record<ReservationStatus, string> = { pending: "Pending", confirmed: "Confirmed", cancelled: "Cancelled" };
+const STATUS_LABEL: Record<ReservationStatus, string> = { pending: "Pending", confirmed: "Confirmed", cancelled: "Cancelled", waitlist: "Waitlist" };
 const STATUS_CLASS: Record<ReservationStatus, string> = {
+  waitlist: "bg-sand text-ink border-brown/50",
   pending: "bg-yellow-soft text-ink border-yellow",
   confirmed: "bg-sage-soft text-ink border-sage",
   cancelled: "bg-rust-soft text-rust border-rust/40",
@@ -56,10 +57,19 @@ export default function CalendarPage() {
 
   const cap = settings?.max_students_per_day ?? 8;
 
+  // Guaranteed spots (pending + confirmed) and, separately, the waitlist.
   const byDate = useMemo(() => {
     const map = new Map<string, number>();
     reservations.forEach((r) => {
-      if (r.status === "cancelled") return;
+      if (r.status !== "pending" && r.status !== "confirmed") return;
+      map.set(r.course_date, (map.get(r.course_date) ?? 0) + r.number_of_people);
+    });
+    return map;
+  }, [reservations]);
+  const waitByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    reservations.forEach((r) => {
+      if (r.status !== "waitlist") return;
       map.set(r.course_date, (map.get(r.course_date) ?? 0) + r.number_of_people);
     });
     return map;
@@ -84,13 +94,24 @@ export default function CalendarPage() {
   const now = new Date();
   const today = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
 
-  const selectedReservations = reservations.filter((r) => r.course_date === selected).sort((a, b) => a.course_time.localeCompare(b.course_time));
+  // Bookings with a spot first (by time), then the waitlist in the order people joined it.
+  const dayReservations = reservations.filter((r) => r.course_date === selected);
+  const selectedReservations = [
+    ...dayReservations.filter((r) => r.status !== "waitlist").sort((a, b) => a.course_time.localeCompare(b.course_time)),
+    ...dayReservations.filter((r) => r.status === "waitlist").sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  ];
+  const waitlistPosition = (id: string) => dayReservations.filter((r) => r.status === "waitlist").sort((a, b) => a.created_at.localeCompare(b.created_at)).findIndex((r) => r.id === id) + 1;
 
-  async function setStatus(id: string, status: ReservationStatus) {
-    const res = await fetch(`/api/reservations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+  async function setStatus(r: Reservation, status: ReservationStatus) {
+    const res = await fetch(`/api/reservations/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
     const data = await res.json().catch(() => ({}));
-    if (data.emailSent === true) setNotice("Confirmed — confirmation email sent to the customer ✓");
-    else if (data.emailSent === false) setNotice("Confirmed — but the confirmation email could NOT be sent. Please contact the customer directly.");
+    if (!res.ok) setNotice(`NOT changed — ${data.error ?? "something went wrong"}`);
+    else if (data.email === "spot") setNotice(data.emailSent ? `Spot offered — ${r.customer_name} got the payment email ✓` : `Spot offered — but the email could NOT be sent. Please contact ${r.customer_name} directly.`);
+    else if (data.email === "confirmed") setNotice(data.emailSent ? "Confirmed — confirmation email sent to the customer ✓" : "Confirmed — but the confirmation email could NOT be sent. Please contact the customer directly.");
+    else if (status === "cancelled" && r.status !== "waitlist" && r.status !== "cancelled") {
+      const waiting = reservations.filter((x) => x.course_date === r.course_date && x.status === "waitlist").length;
+      if (waiting > 0) setNotice(`A spot opened up — ${waiting} waitlist booking${waiting === 1 ? " is" : "s are"} waiting for this day. Click "Offer spot" to give them the place.`);
+    }
     load();
   }
   async function erase(id: string, who: string) {
@@ -131,6 +152,7 @@ export default function CalendarPage() {
                 const dateStr = ymd(day);
                 const inMonth = day.getUTCMonth() === month.getUTCMonth();
                 const booked = byDate.get(dateStr) ?? 0;
+                const waiting = waitByDate.get(dateStr) ?? 0;
                 const isToday = dateStr === today;
                 const full = booked >= cap;
                 return (
@@ -144,6 +166,9 @@ export default function CalendarPage() {
                       <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold ${full ? "border-rust/40 bg-rust-soft text-rust" : "border-sage bg-sage-soft text-sage-dark"}`}>
                         {booked}/{cap}
                       </span>
+                    )}
+                    {waiting > 0 && (
+                      <span className="mt-1 block w-fit rounded-full border border-brown/50 bg-sand px-2 py-0.5 text-[11px] font-bold text-ink">+{waiting} waiting</span>
                     )}
                   </button>
                 );
@@ -159,6 +184,7 @@ export default function CalendarPage() {
             <h3 className="text-lg font-bold">
               {new Date(`${selected}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
               {" · "}{byDate.get(selected) ?? 0}/{cap} spots
+              {(waitByDate.get(selected) ?? 0) > 0 && <span className="text-ink-soft"> · {waitByDate.get(selected)} on waitlist</span>}
             </h3>
             <button onClick={() => setSelected(null)} className="text-sm text-ink-soft hover:underline">Close</button>
           </div>
@@ -187,13 +213,19 @@ export default function CalendarPage() {
                       <p className="font-bold">{r.total_price.toLocaleString()} Rs</p>
                       {r.discount > 0 && <p className="text-xs text-sage-dark">group discount −{r.discount.toLocaleString()} Rs</p>}
                       <p className="text-xs text-ink-soft">Waiver ✓ {new Date(r.waiver_accepted_at).toLocaleDateString("en-GB")} (v{r.waiver_version})</p>
-                      <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}</span>
+                      <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}{r.status === "waitlist" ? ` #${waitlistPosition(r.id)}` : ""}</span>
                     </div>
                   </div>
                   <div className="mt-3 flex gap-2">
-                    {r.status !== "confirmed" && <button onClick={() => setStatus(r.id, "confirmed")} className="rounded-lg bg-brown px-3 py-1.5 text-sm font-semibold text-white hover:bg-brown-dark">Confirm</button>}
-                    {r.status !== "cancelled" && <button onClick={() => setStatus(r.id, "cancelled")} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sand">Cancel</button>}
-                    {r.status !== "pending" && <button onClick={() => setStatus(r.id, "pending")} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sand">Back to pending</button>}
+                    {r.status === "waitlist" ? (
+                      <button onClick={() => setStatus(r, "pending")} title="Gives them a spot and emails the payment details" className="rounded-lg bg-brown px-3 py-1.5 text-sm font-semibold text-white hover:bg-brown-dark">Offer spot</button>
+                    ) : (
+                      <>
+                        {r.status !== "confirmed" && <button onClick={() => setStatus(r, "confirmed")} className="rounded-lg bg-brown px-3 py-1.5 text-sm font-semibold text-white hover:bg-brown-dark">Confirm</button>}
+                        {r.status !== "pending" && <button onClick={() => setStatus(r, "pending")} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sand">Back to pending</button>}
+                      </>
+                    )}
+                    {r.status !== "cancelled" && <button onClick={() => setStatus(r, "cancelled")} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sand">{r.status === "waitlist" ? "Remove from waitlist" : "Cancel"}</button>}
                     <button onClick={() => erase(r.id, r.customer_name)} className="ml-auto rounded-lg border border-rust/40 px-3 py-1.5 text-sm font-semibold text-rust hover:bg-rust-soft">Delete data</button>
                   </div>
                 </div>

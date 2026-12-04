@@ -25,7 +25,8 @@ export interface Participant {
   swimmer: boolean;
 }
 
-export type ReservationStatus = "pending" | "confirmed" | "cancelled";
+/** waitlist = the day was full when booked: no guaranteed spot, nothing to pay yet. */
+export type ReservationStatus = "pending" | "confirmed" | "cancelled" | "waitlist";
 
 export interface Reservation {
   id: string;

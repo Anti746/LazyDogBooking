@@ -5,7 +5,7 @@ import { bookedPerDay, getSettings } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 // Public endpoint — head counts only, no personal data, so the booking page
-// can show how many spots are left per day.
+// can tell which days are full (bookings there go on the waitlist).
 export async function GET(request: Request) {
   const month = new URL(request.url).searchParams.get("month");
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Provide ?month=YYYY-MM" }, { status: 400 });
