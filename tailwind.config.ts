@@ -29,6 +29,7 @@ const config: Config = {
       },
       fontFamily: {
         display: ["Georgia", "serif"],
+        brand: ["Grotters", "var(--font-heading)", "sans-serif"],
         heading: ["var(--font-heading)", "sans-serif"],
         sans2: ["var(--font-sans2)", "sans-serif"],
         mono2: ["var(--font-mono2)", "monospace"],

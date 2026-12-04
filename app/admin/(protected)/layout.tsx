@@ -1,3 +1,4 @@
+import { BrandName } from "@/components/BrandName";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-sand">
       <header className="border-b border-line bg-paper px-5 py-4">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-bold text-brown-dark">BEACH STREET SURF CLUB — Admin</h1>
+          <h1 className="text-2xl text-brown-dark"><BrandName /> <span className="font-sans text-base font-bold">— Admin</span></h1>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold">
             <Link href="/admin/calendar" className="hover:underline">Calendar</Link>
             <Link href="/admin/settings" className="hover:underline">Settings</Link>

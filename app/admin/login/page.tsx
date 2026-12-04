@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandName } from "@/components/BrandName";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -46,7 +47,7 @@ export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-sand px-5">
       <div className="w-full max-w-sm rounded-card border border-line bg-paper p-8 shadow-sm">
-        <h1 className="mb-1 text-2xl font-bold text-brown-dark">BEACH STREET SURF CLUB</h1>
+        <h1 className="mb-1 text-3xl leading-[0.95] text-brown-dark"><BrandName twoLines /></h1>
         <p className="mb-6 text-ink-soft">Admin sign in</p>
         <input
           type="password"

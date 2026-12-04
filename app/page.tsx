@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE, GROUP_DISCOUNT_MIN_ADULTS, TIME_SLOTS } from "@/lib/booking";
+import { BrandName } from "@/components/BrandName";
 import { getCourse } from "@/lib/db";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,7 +49,7 @@ export default async function LandingPage() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate/80 via-slate/10 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-6">
-              <h1 className="font-heading text-3xl font-bold leading-none tracking-tight text-white sm:text-4xl">BEACH STREET SURF CLUB</h1>
+              <h1 className="text-[2.6rem] leading-[0.95] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] sm:text-6xl"><BrandName twoLines /></h1>
               <p className="mt-2 font-mono2 text-[11px] uppercase tracking-[0.2em] text-white/80">Goa · India</p>
             </div>
           </div>

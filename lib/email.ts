@@ -33,6 +33,9 @@ export interface BookingEmailData {
 
 export type EmailResult = { ok: boolean; error?: string };
 
+/** Public address of the site — used for the brand image in emails. */
+const SITE_URL = (process.env.SITE_URL || "https://lazydogbooking.vercel.app").replace(/\/$/, "");
+
 const FROM_NAME = "BEACH STREET SURF CLUB";
 
 let cachedTransporter: Transporter | null = null;
@@ -96,7 +99,7 @@ function layout(title: string, body: string): string {
   return `<!DOCTYPE html><html><body style="margin:0;padding:24px 12px;background:${C.bg};">
   <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid ${C.line};border-radius:24px 0 24px 0;overflow:hidden;color:${C.ink};">
     <div style="padding:22px 24px;border-bottom:1px solid ${C.line};">
-      <div style="font-size:22px;font-weight:700;letter-spacing:-0.3px;">BEACH STREET SURF CLUB</div>
+      <img src="${SITE_URL}/email-brand.png" width="320" alt="BEACH STREET SURF CLUB" style="display:block;width:320px;max-width:100%;height:auto;border:0;font-size:22px;font-weight:700;color:${C.ink};" />
       <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${C.soft};margin-top:4px;">Goa · India — ${esc(title)}</div>
     </div>
     <div style="padding:24px;font-size:14px;line-height:1.6;">${body}</div>

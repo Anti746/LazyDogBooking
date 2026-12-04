@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AGE_MAX, AGE_MIN, DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE, GROUP_DISCOUNT_MIN_ADULTS, MAX_PEOPLE_PER_BOOKING, TIME_SLOTS, WEIGHT_MAX, WEIGHT_MIN, calcPrice, isKid } from "@/lib/booking";
 import { WAIVER_CHECKBOX_LABEL, WAIVER_CLAUSES, WAIVER_TITLE, WAIVER_VERSION } from "@/lib/waiver";
+import { BrandName } from "@/components/BrandName";
 import type { PriceBreakdown } from "@/lib/booking";
 import type { Course, Gender } from "@/lib/types";
 
@@ -250,12 +251,12 @@ export default function BookingPage() {
       <div ref={topRef} className="mx-auto max-w-2xl px-4 py-8 sm:px-5 sm:py-10">
         <div className="overflow-hidden rounded-tl-[32px] rounded-br-[32px] border border-line2 bg-white">
           {/* ── Header ─────────────────────────────────────────────────── */}
-          <div className="flex items-center justify-between border-b border-line2 px-6 py-5">
+          <div className="flex items-center justify-between gap-4 border-b border-line2 px-6 py-5">
             <div>
-              <a href="/" className="block transition-colors hover:text-accent"><h1 className="font-heading text-2xl font-bold leading-none tracking-tight text-slate">BEACH STREET SURF CLUB</h1></a>
+              <a href="/" className="block transition-colors hover:text-accent"><h1 className="text-[1.65rem] leading-[0.95] text-slate"><BrandName twoLines /></h1></a>
               <p className="mt-1 font-mono2 text-[10px] uppercase tracking-[0.2em] text-slate-soft">Goa · India</p>
             </div>
-            <span className="font-mono2 text-[11px] uppercase tracking-widest text-slate-soft">{stageLabel}</span>
+            <span className="shrink-0 text-right font-mono2 text-[11px] uppercase tracking-widest text-slate-soft">{stageLabel}</span>
           </div>
 
           {/* ── 1) DETAILS ─────────────────────────────────────────────── */}

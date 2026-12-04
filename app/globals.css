@@ -1,4 +1,13 @@
 
+/* Brand font (licence: see public/fonts/README.md) — served from our own domain. */
+@font-face {
+  font-family: "Grotters";
+  src: url("/fonts/grotters.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
