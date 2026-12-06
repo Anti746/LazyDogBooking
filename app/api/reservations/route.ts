@@ -1,18 +1,12 @@
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/auth";
-import { TIME_SLOTS, calcPrice, validateParticipants } from "@/lib/booking";
+import { TIME_SLOTS, calcPrice, slotStillOpen, validateParticipants } from "@/lib/booking";
 import { BookingError, createBooking, getCourse, listReservations, purgeExpiredPersonalData } from "@/lib/db";
 import { sendBookingRequestEmails } from "@/lib/email";
 import { sendNewBookingWhatsApp } from "@/lib/whatsapp";
 import { rateLimit } from "@/lib/rate-limit";
 import { WAIVER_VERSION } from "@/lib/waiver";
 import type { CreateBookingRequest, Participant } from "@/lib/types";
-
-function todayLocal(offsetDays = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,8 +45,9 @@ export async function POST(request: Request) {
   if (name.length > 120 || phone.length < 3 || phone.length > 30) return NextResponse.json({ error: "Please check your name and phone number." }, { status: 400 });
   if (email.length > 100 || !EMAIL.test(email)) return NextResponse.json({ error: "Please check your email address." }, { status: 400 });
   if (typeof body.course_date !== "string" || !DATE.test(body.course_date)) return NextResponse.json({ error: "Invalid date." }, { status: 400 });
-  if (body.course_date <= todayLocal()) return NextResponse.json({ error: "The lesson date must be at least tomorrow." }, { status: 400 });
   if (!(TIME_SLOTS as readonly string[]).includes(body.course_time)) return NextResponse.json({ error: `Lesson time must be ${TIME_SLOTS.join(" or ")}.` }, { status: 400 });
+  // Same-day bookings are fine until the lesson starts (Goa time).
+  if (!slotStillOpen(body.course_date, body.course_time)) return NextResponse.json({ error: "This lesson has already started — please choose a later time or day." }, { status: 400 });
   const participantError = validateParticipants(body.participants);
   if (participantError) return NextResponse.json({ error: participantError }, { status: 400 });
   if (body.waiver_accepted !== true) return NextResponse.json({ error: "You must accept the liability waiver to book." }, { status: 400 });
@@ -121,6 +116,12 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof BookingError) {
       if (err.code === "CAPACITY") return NextResponse.json({ error: `Only ${err.free} spot(s) left for this day (max ${err.cap}/day).`, freeSlots: err.free }, { status: 409 });
+      if (err.code === "SLOT_CLOSED") {
+        // The app allowed it (Goa time) but the database refused: most likely
+        // supabase/migrations/0005_same_day_goa_time.sql hasn't been run yet.
+        console.error("BOOKING REFUSED: lesson date/time not open in the database — run supabase/migrations/0005_same_day_goa_time.sql in Supabase.");
+        return NextResponse.json({ error: "This lesson can't be booked any more — please choose a later time or day." }, { status: 409 });
+      }
       if (err.code === "BOOKINGS_CLOSED") return NextResponse.json({ error: "Bookings are currently closed." }, { status: 409 });
       if (err.code === "INVALID_PRICE") {
         // The database computes the price itself. A mismatch with children in

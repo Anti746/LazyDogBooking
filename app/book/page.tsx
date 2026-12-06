@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AGE_MAX, AGE_MIN, DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE, GROUP_DISCOUNT_MIN_ADULTS, MAX_PEOPLE_PER_BOOKING, TIME_SLOTS, WEIGHT_MAX, WEIGHT_MIN, calcPrice, isKid } from "@/lib/booking";
+import { AGE_MAX, AGE_MIN, DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE, GROUP_DISCOUNT_MIN_ADULTS, MAX_PEOPLE_PER_BOOKING, TIME_SLOTS, WEIGHT_MAX, WEIGHT_MIN, addDays, calcPrice, goaNow, isKid, slotStillOpen } from "@/lib/booking";
 import { WAIVER_CHECKBOX_LABEL, WAIVER_CLAUSES, WAIVER_TITLE, WAIVER_VERSION } from "@/lib/waiver";
 import { BrandName } from "@/components/BrandName";
 import type { PriceBreakdown } from "@/lib/booking";
@@ -32,11 +32,6 @@ const COUNT_OPTIONS = Array.from({ length: MAX_PEOPLE_PER_BOOKING }, (_, i) => i
 const WEIGHT_OPTIONS = Array.from({ length: (WEIGHT_MAX - WEIGHT_MIN) / 5 + 1 }, (_, i) => WEIGHT_MIN + i * 5); // 15, 20 … 150
 const WINDOW_DAYS = 28;
 
-function todayStr(offset = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 function prettyDate(s: string): string {
   return new Date(s + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -120,11 +115,30 @@ export default function BookingPage() {
   const [dayInfo, setDayInfo] = useState<Record<string, DayInfo>>({});
   const [cap, setCap] = useState(8);
 
-  // Rolling 4-week window starting tomorrow — past days are never shown.
+  // The clock, in Goa time, refreshed every 30 s so a lesson that has just
+  // started can't be picked any more (and a new day starts at Goa midnight).
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const goaToday = goaNow(now).date;
+  const slotOpen = (d: string, t: string) => slotStillOpen(d, t, now);
+  /** Today, once both lessons have started. */
+  const dayClosed = (d: string) => TIME_SLOTS.every((t) => !slotOpen(d, t));
+
+  // Rolling 4-week window starting today (Goa) — past days are never shown.
   const windowDates = useMemo(
-    () => Array.from({ length: WINDOW_DAYS }, (_, i) => todayStr(1 + page * WINDOW_DAYS + i)),
-    [page],
+    () => Array.from({ length: WINDOW_DAYS }, (_, i) => addDays(goaToday, page * WINDOW_DAYS + i)),
+    [page, goaToday],
   );
+
+  // Drop a choice that is no longer bookable (lesson started / day over).
+  useEffect(() => {
+    if (date && dayClosed(date)) { setDate(""); setTime(""); }
+    else if (date && time && !slotOpen(date, time)) setTime("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, date, time]);
 
   useEffect(() => {
     let cancelled = false;
@@ -369,19 +383,21 @@ export default function BookingPage() {
                     <div className="grid grid-cols-7 gap-1.5">
                       {Array.from({ length: (new Date(windowDates[0] + "T00:00:00").getDay() + 6) % 7 }).map((_, i) => <div key={`e${i}`} />)}
                       {windowDates.map((d) => {
-                        const onWaitlist = isWaitlistDay(d);
+                        const closed = dayClosed(d);
+                        const onWaitlist = !closed && isWaitlistDay(d);
                         const isSelected = d === date;
                         const dayNum = Number(d.slice(-2));
                         const monthShort = dayNum === 1 ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { month: "short" }) : null;
                         let cls = "relative flex aspect-square flex-col items-center justify-center rounded-md border font-mono2 text-xs font-medium transition-all duration-150 ";
-                        if (isSelected) cls += "border-accent bg-accent text-white ring-2 ring-accent ring-offset-2";
+                        if (closed) cls += "cursor-not-allowed border-transparent bg-surface2 text-slate-soft/40";
+                        else if (isSelected) cls += "border-accent bg-accent text-white ring-2 ring-accent ring-offset-2";
                         else if (onWaitlist) cls += "border-dashed border-line2 bg-surface2 text-slate-soft hover:border-accent hover:text-accent";
                         else cls += "border-line2 text-slate hover:-translate-y-0.5 hover:border-accent hover:text-accent";
                         return (
-                          <button key={d} type="button" onClick={() => setDate(d)} className={cls} title={onWaitlist ? "Fully booked — join the waitlist" : undefined}>
+                          <button key={d} type="button" disabled={closed} onClick={() => setDate(d)} className={cls} title={closed ? "Today's lessons have already started" : onWaitlist ? "Fully booked — join the waitlist" : undefined}>
                             {isSelected && <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate text-[9px] font-bold text-white">✓</span>}
                             <span>{dayNum}</span>
-                            <span className={`mt-0.5 text-[8px] leading-none ${isSelected ? "text-white/80" : "opacity-60"}`}>{monthShort ?? (onWaitlist ? "waitlist" : "\u00a0")}</span>
+                            <span className={`mt-0.5 text-[8px] leading-none ${isSelected ? "text-white/80" : "opacity-60"}`}>{monthShort ?? (d === goaToday ? "today" : onWaitlist ? "waitlist" : "\u00a0")}</span>
                           </button>
                         );
                       })}
@@ -401,19 +417,27 @@ export default function BookingPage() {
               <div>
                 <span className={labelCls}>Lesson time</span>
                 <div className="grid grid-cols-2 gap-2">
-                  {TIME_SLOTS.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTime(t)}
-                      className={`rounded-md border px-4 py-3 font-mono2 text-sm font-semibold transition-all duration-150 ${
-                        time === t ? "border-accent bg-accent text-white" : `${errBorder(showErrors && !time)} text-slate hover:border-accent hover:text-accent`
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
+                  {TIME_SLOTS.map((t) => {
+                    const started = !!date && !slotOpen(date, t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        disabled={started}
+                        onClick={() => setTime(t)}
+                        className={`rounded-md border px-4 py-3 font-mono2 text-sm font-semibold transition-all duration-150 ${
+                          started
+                            ? "cursor-not-allowed border-line2 bg-surface2 text-slate-soft/50"
+                            : time === t ? "border-accent bg-accent text-white" : `${errBorder(showErrors && !time)} text-slate hover:border-accent hover:text-accent`
+                        }`}
+                      >
+                        {t}
+                        {started && <span className="block text-[10px] font-normal">already started</span>}
+                      </button>
+                    );
+                  })}
                 </div>
+                {date === goaToday && <p className="mt-2 text-[11px] text-slate-soft">Same-day booking is possible until the lesson starts (Goa time).</p>}
               </div>
 
               {course && headcount > 0 && (

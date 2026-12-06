@@ -106,7 +106,7 @@ export async function bookedPerDay(monthYYYYMM: string): Promise<Record<string, 
 // ── Bookings ──────────────────────────────────────────────────────────────────
 
 export class BookingError extends Error {
-  constructor(public code: "CAPACITY" | "BOOKINGS_CLOSED" | "PRICE_CHANGED" | "INVALID_PRICE", public free?: number, public cap?: number) {
+  constructor(public code: "CAPACITY" | "BOOKINGS_CLOSED" | "PRICE_CHANGED" | "INVALID_PRICE" | "SLOT_CLOSED", public free?: number, public cap?: number) {
     super(code);
   }
 }
@@ -157,6 +157,7 @@ export async function createBooking(booking: NewBooking): Promise<CreatedBooking
     if (message.includes("BOOKINGS_CLOSED")) throw new BookingError("BOOKINGS_CLOSED");
     if (message.includes("PRICE_CHANGED")) throw new BookingError("PRICE_CHANGED");
     if (message.includes("INVALID_PRICE")) throw new BookingError("INVALID_PRICE");
+    if (message.includes("INVALID_BOOKING_DATE_OR_TIME")) throw new BookingError("SLOT_CLOSED");
     throwDatabaseError("Could not create booking", error);
   }
   if (!data || typeof data !== "object") throw new Error("Booking creation returned no result.");

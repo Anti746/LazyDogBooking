@@ -18,6 +18,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { DEFAULT_KIDS_AGE_LIMIT, isKid } from "@/lib/booking";
 import { BANK_DETAILS, UPI_QR_IMAGE_URL } from "@/lib/payment";
 import type { Participant } from "@/lib/types";
+import { swimmingLabel, type KidsClubApplication } from "@/lib/kids-club";
 
 export interface BookingEmailData {
   order_ref: string;
@@ -277,4 +278,31 @@ export async function sendBookingConfirmedEmail(b: BookingEmailData): Promise<Em
      <p>We look forward to seeing you in the water!</p>`,
   );
   return send(b.customer_email, `BEACH STREET SURF CLUB reservation confirmed (#${b.order_ref})`, html, "BOOKING CONFIRMED EMAIL");
+}
+
+// ── 5: Kids Club admission form → club (owner only) ──────────────────────────
+// Sent to the club's Gmail (GMAIL_USER); the owner calls the parent back on
+// WhatsApp. The customer gets no email — the form only asks for WhatsApp.
+
+export async function sendKidsClubEmail(a: KidsClubApplication): Promise<EmailResult> {
+  const to = process.env.GMAIL_USER ?? "";
+  if (!to) return { ok: false, error: "GMAIL_USER is not configured" };
+  const digits = a.whatsapp.replace(/\D/g, "");
+  const waLink = `https://wa.me/${digits}`;
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:8px 0;color:${C.soft};font-size:13px;width:150px;vertical-align:top;">${label}</td><td style="padding:8px 0;font-weight:600;">${value}</td></tr>`;
+  const html = layout(
+    "Kids Club admission form",
+    `<p style="margin-top:0;">A new <strong>Kids Club</strong> admission form has arrived. Please call the parent back on WhatsApp.</p>
+     <table style="width:100%;border-collapse:collapse;border-top:1px solid ${C.line};border-bottom:1px solid ${C.line};">
+       ${row("Parent", `${esc(a.parent_first_name)} ${esc(a.parent_last_name)}`)}
+       ${row("Child", esc(a.child_name))}
+       ${row("Child's age", `${a.child_age} years`)}
+       ${row("Swimming ability", esc(swimmingLabel(a.swimming)))}
+       ${row("WhatsApp", esc(a.whatsapp))}
+     </table>
+     <p style="margin:20px 0 4px;"><a href="${esc(waLink)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open WhatsApp chat →</a></p>
+     <p style="color:${C.soft};font-size:12px;">This form is not stored anywhere else — please delete this email when it's no longer needed.</p>`,
+  );
+  return send(to, `Kids Club admission — ${a.child_name} (${a.child_age} y) — parent ${a.parent_first_name} ${a.parent_last_name}`, html, "KIDS CLUB EMAIL");
 }

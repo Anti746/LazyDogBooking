@@ -8,6 +8,38 @@ import type { Participant } from "@/lib/types";
 /** The only two lesson start times. */
 export const TIME_SLOTS = ["08:30", "10:00"] as const;
 
+// ── Goa time ─────────────────────────────────────────────────────────────────
+// Lessons happen in Goa, so "today" and "has the lesson started yet" are
+// always decided in India time (IST, UTC+5:30) — whatever the customer's own
+// phone, the server or the database think the time is.
+export const GOA_TIME_ZONE = "Asia/Kolkata";
+
+/** Today's date in Goa (YYYY-MM-DD) and the minutes since midnight there. */
+export function goaNow(now: Date = new Date()): { date: string; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: GOA_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** A YYYY-MM-DD date plus n days (calendar arithmetic, no time zones involved). */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+const slotMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** Can this lesson still be booked? Yes for any later day, and on the day
+ *  itself until the lesson starts (Goa time). */
+export function slotStillOpen(date: string, time: string, now: Date = new Date()): boolean {
+  const goa = goaNow(now);
+  if (date !== goa.date) return date > goa.date;
+  return slotMinutes(time) > goa.minutes;
+}
+
 export const AGE_MIN = 5;
 export const AGE_MAX = 80;
 export const WEIGHT_MIN = 15;

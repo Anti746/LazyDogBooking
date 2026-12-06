@@ -83,6 +83,18 @@ export default async function LandingPage() {
             >
               Book a lesson →
             </Link>
+
+            {/* ── Kids Club ─────────────────────────────────────────────────── */}
+            <Link
+              href="/kids-club"
+              className="flex items-center justify-between gap-4 rounded-xl border border-line2 p-5 transition-colors hover:border-accent"
+            >
+              <span>
+                <span className="block font-heading text-xl font-bold">Kids Club</span>
+                <span className="mt-0.5 block text-sm text-slate-soft">Fill in the admission form — we&apos;ll call you on WhatsApp.</span>
+              </span>
+              <span className="shrink-0 font-mono2 text-xs font-semibold uppercase tracking-widest text-accent">Apply →</span>
+            </Link>
           </div>
         </div>
         <p className="mt-4 text-center font-mono2 text-[10px] uppercase tracking-widest text-slate-soft">
