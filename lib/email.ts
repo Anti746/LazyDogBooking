@@ -281,28 +281,39 @@ export async function sendBookingConfirmedEmail(b: BookingEmailData): Promise<Em
 }
 
 // ── 5: Kids Club admission form → club (owner only) ──────────────────────────
-// Sent to the club's Gmail (GMAIL_USER); the owner calls the parent back on
-// WhatsApp. The customer gets no email — the form only asks for WhatsApp.
+// Sent to the club's Gmail (GMAIL_USER) — with a booking that includes
+// children, or from the standalone /kids-club form. The owner calls the parent
+// back on WhatsApp. Not stored anywhere else.
 
 export async function sendKidsClubEmail(a: KidsClubApplication): Promise<EmailResult> {
   const to = process.env.GMAIL_USER ?? "";
   if (!to) return { ok: false, error: "GMAIL_USER is not configured" };
-  const digits = a.whatsapp.replace(/\D/g, "");
-  const waLink = `https://wa.me/${digits}`;
+  const waLink = `https://wa.me/${a.whatsapp.replace(/\D/g, "")}`;
   const row = (label: string, value: string) =>
     `<tr><td style="padding:8px 0;color:${C.soft};font-size:13px;width:150px;vertical-align:top;">${label}</td><td style="padding:8px 0;font-weight:600;">${value}</td></tr>`;
+  const childRows = a.children
+    .map((c, i) =>
+      row(a.children.length > 1 ? `Child ${i + 1}` : "Child", `${esc(c.name)}, ${c.age} years<br/><span style="font-weight:400;color:${C.soft};">${esc(swimmingLabel(c.swimming))}</span>`),
+    )
+    .join("");
+  const bookingRow = a.booking
+    ? row("Booking", `#${esc(a.booking.order_ref)} · ${esc(prettyDate(a.booking.course_date))} · ${esc(a.booking.course_time)}${a.booking.waitlist ? " · WAITLIST" : ""}`)
+    : "";
   const html = layout(
     "Kids Club admission form",
-    `<p style="margin-top:0;">A new <strong>Kids Club</strong> admission form has arrived. Please call the parent back on WhatsApp.</p>
+    `<p style="margin-top:0;">A new <strong>Kids Club</strong> admission form has arrived${a.booking ? " with a booking" : ""}. Please call the parent back on WhatsApp.</p>
      <table style="width:100%;border-collapse:collapse;border-top:1px solid ${C.line};border-bottom:1px solid ${C.line};">
+       ${bookingRow}
        ${row("Parent", `${esc(a.parent_first_name)} ${esc(a.parent_last_name)}`)}
-       ${row("Child", esc(a.child_name))}
-       ${row("Child's age", `${a.child_age} years`)}
-       ${row("Swimming ability", esc(swimmingLabel(a.swimming)))}
+       ${childRows}
        ${row("WhatsApp", esc(a.whatsapp))}
      </table>
      <p style="margin:20px 0 4px;"><a href="${esc(waLink)}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px;">Open WhatsApp chat →</a></p>
      <p style="color:${C.soft};font-size:12px;">This form is not stored anywhere else — please delete this email when it's no longer needed.</p>`,
   );
-  return send(to, `Kids Club admission — ${a.child_name} (${a.child_age} y) — parent ${a.parent_first_name} ${a.parent_last_name}`, html, "KIDS CLUB EMAIL");
+  const names = a.children.map((c) => `${c.name} (${c.age} y)`).join(", ");
+  const subject = a.booking
+    ? `Kids Club admission — ${names} — booking #${a.booking.order_ref}`
+    : `Kids Club admission — ${names} — parent ${a.parent_first_name} ${a.parent_last_name}`;
+  return send(to, subject, html, "KIDS CLUB EMAIL");
 }

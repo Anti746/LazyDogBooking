@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/auth";
-import { TIME_SLOTS, calcPrice, slotStillOpen, validateParticipants } from "@/lib/booking";
+import { TIME_SLOTS, calcPrice, isKid, slotStillOpen, validateParticipants } from "@/lib/booking";
 import { BookingError, createBooking, getCourse, listReservations, purgeExpiredPersonalData } from "@/lib/db";
-import { sendBookingRequestEmails } from "@/lib/email";
+import { sendBookingRequestEmails, sendKidsClubEmail } from "@/lib/email";
+import { parseBookingKidsClub } from "@/lib/kids-club";
 import { sendNewBookingWhatsApp } from "@/lib/whatsapp";
 import { rateLimit } from "@/lib/rate-limit";
 import { WAIVER_VERSION } from "@/lib/waiver";
@@ -59,6 +60,13 @@ export async function POST(request: Request) {
     const course = await getCourse();
     if (!course.is_active) return NextResponse.json({ error: "Bookings are currently closed." }, { status: 409 });
     const price = calcPrice(participants.map((p) => p.age), course);
+
+    // A booking with children needs the Kids Club admission form (required);
+    // adults-only bookings don't have one.
+    const kidAges = participants.filter((p) => isKid(p.age, course)).map((p) => p.age);
+    const kidsClub = kidAges.length > 0 ? parseBookingKidsClub(body.kids_club, kidAges, phone) : null;
+    if (typeof kidsClub === "string") return NextResponse.json({ error: kidsClub }, { status: 400 });
+
     const result = await createBooking({
       customer_name: name,
       customer_phone: phone,
@@ -106,6 +114,12 @@ export async function POST(request: Request) {
       console.error("BOOKING EMAILS ERROR:", e instanceof Error ? e.message : e);
       return { customer: { ok: false }, admin: { ok: false } };
     });
+    // Kids Club admission form → the club's inbox (not stored anywhere).
+    if (kidsClub) {
+      kidsClub.booking = { order_ref: result.order_ref, course_date: body.course_date, course_time: body.course_time, waitlist: result.status === "waitlist" };
+      const r = await sendKidsClubEmail(kidsClub).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
+      if (!r.ok) console.error("KIDS CLUB EMAIL FAILED:", "error" in r ? r.error : "");
+    }
     await whatsapp;
 
     // Return only what the confirmation screen needs — no personal data.

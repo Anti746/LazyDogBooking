@@ -66,4 +66,6 @@ export interface CreateBookingRequest {
   special_requests?: string;
   waiver_accepted: boolean;
   waiver_version: string;
+  /** Kids Club admission form — required when the booking includes a child (lib/kids-club.ts). */
+  kids_club?: unknown;
 }
