@@ -45,7 +45,7 @@ export default async function LandingPage() {
               alt="Surf students carrying their boards to the sea in Goa"
               width={1800}
               height={1200}
-              className="aspect-[4/3] w-full object-cover sm:aspect-[3/2]"
+              className="aspect-[3/2] w-full object-cover"
             />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(20,23,26,0.55),rgba(20,23,26,0.05)_50%,transparent)]" />
             <div className="absolute inset-x-0 top-0 px-[22px] py-5">
