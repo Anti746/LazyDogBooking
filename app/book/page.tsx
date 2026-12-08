@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AGE_MAX, AGE_MIN, DEFAULT_KIDS_AGE_LIMIT, DEFAULT_KIDS_PRICE, GROUP_DISCOUNT_MIN_ADULTS, MAX_PEOPLE_PER_BOOKING, TIME_SLOTS, WEIGHT_MAX, WEIGHT_MIN, addDays, calcPrice, goaNow, isKid, slotStillOpen } from "@/lib/booking";
-import { SWIMMING_ABILITIES, type SwimmingAbility } from "@/lib/kids-club";
 import { WAIVER_CHECKBOX_LABEL, WAIVER_CLAUSES, WAIVER_TITLE, WAIVER_VERSION } from "@/lib/waiver";
 import { BrandName } from "@/components/BrandName";
 import type { PriceBreakdown } from "@/lib/booking";
@@ -174,14 +173,6 @@ export default function BookingPage() {
   const [notes, setNotes] = useState("");
   const [waiverAccepted, setWaiverAccepted] = useState(false);
 
-  // ── Kids Club admission (only when the booking includes a child) ─────────
-  const [kcParentFirst, setKcParentFirst] = useState("");
-  const [kcParentLast, setKcParentLast] = useState("");
-  /** Keyed by the child's participant index. */
-  const [kcChildren, setKcChildren] = useState<Record<number, { name: string; swimming: SwimmingAbility | null }>>({});
-  const setKcChild = (i: number, patch: Partial<{ name: string; swimming: SwimmingAbility | null }>) =>
-    setKcChildren((prev) => ({ ...prev, [i]: { ...(prev[i] ?? { name: "", swimming: null }), ...patch } }));
-
   // ── Validation & submit ─────────────────────────────────────────────────
   const [showErrors, setShowErrors] = useState(false);
   const [detailsMsg, setDetailsMsg] = useState<string | null>(null);
@@ -190,7 +181,7 @@ export default function BookingPage() {
   const [confirmation, setConfirmation] = useState<{ order_ref: string; total: number; emailSent: boolean; waitlist: boolean } | null>(null);
 
   useEffect(() => { setDetailsMsg(null); }, [people, date, time]);
-  useEffect(() => { setContactMsg(null); }, [name, phone, email, waiverAccepted, kcParentFirst, kcParentLast, kcChildren]);
+  useEffect(() => { setContactMsg(null); }, [name, phone, email, waiverAccepted]);
 
   // Pricing comes from the database (editable in Admin → Settings).
   const cfg = {
@@ -200,19 +191,6 @@ export default function BookingPage() {
   };
   // People whose age isn't picked yet are shown at the adult price.
   const price = calcPrice(people.map((p) => p.age), cfg);
-  /** Participant indexes of the children (under the kids age limit). */
-  const kidIndexes = people.map((p, i) => (p.age !== null && isKid(p.age, cfg) ? i : -1)).filter((i) => i >= 0);
-  const hasKids = kidIndexes.length > 0;
-  const kcChild = (i: number) => kcChildren[i] ?? { name: "", swimming: null };
-  function kidsClubMissing(): string | null {
-    if (!hasKids) return null;
-    if (!kcParentFirst.trim() || !kcParentLast.trim()) return "Kids Club admission: please enter the parent's first and last name.";
-    for (const i of kidIndexes) {
-      if (!kcChild(i).name.trim()) return `Kids Club admission: please enter the name of ${personLabel(i)}.`;
-      if (!kcChild(i).swimming) return `Kids Club admission: please choose the swimming ability of ${kcChild(i).name.trim()}.`;
-    }
-    return null;
-  }
 
   function personLabel(i: number): string {
     return `Person ${i + 1}`;
@@ -237,11 +215,6 @@ export default function BookingPage() {
   async function submit() {
     if (!name.trim() || !phone.trim() || !email.trim()) return setContactMsg("Please fill in your name, phone number and email.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setContactMsg("Please check your email address.");
-    const kcError = kidsClubMissing();
-    if (kcError) {
-      document.getElementById("kids-club")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return setContactMsg(kcError);
-    }
     if (!waiverAccepted) return setContactMsg("Please read and accept the liability waiver to continue.");
     setSubmitting(true);
     setContactMsg(null);
@@ -257,13 +230,6 @@ export default function BookingPage() {
           special_requests: notes,
           waiver_accepted: waiverAccepted,
           waiver_version: WAIVER_VERSION,
-          ...(hasKids && {
-            kids_club: {
-              parent_first_name: kcParentFirst,
-              parent_last_name: kcParentLast,
-              children: kidIndexes.map((i) => kcChild(i)),
-            },
-          }),
         }),
       });
       const data = await res.json();
@@ -279,7 +245,6 @@ export default function BookingPage() {
 
   function resetAll() {
     setHeadcount(1); setPeople([emptyDraft()]);
-    setKcParentFirst(""); setKcParentLast(""); setKcChildren({});
     setDate(""); setTime(""); setPage(0);
     setName(""); setPhone(""); setEmail(""); setNotes(""); setWaiverAccepted(false);
     setShowErrors(false); setDetailsMsg(null); setContactMsg(null); setConfirmation(null);
@@ -528,56 +493,6 @@ export default function BookingPage() {
                     : "Payment: the full price (100%) in advance — payment details are sent to your email."}
                 </p>
               </div>
-
-              {/* Kids Club admission — required, only when the booking includes a child */}
-              {hasKids && (
-                <div id="kids-club" className="scroll-mt-4 space-y-4 rounded-xl border border-accent bg-accent-ink p-4">
-                  <div>
-                    <p className="font-heading text-lg font-bold text-slate">Kids Club Admission</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-soft">
-                      Required because your booking includes {kidIndexes.length === 1 ? "a child" : "children"} under {cfg.kids_age_limit}.
-                      {" "}We&apos;ll call you on WhatsApp at <strong className="text-slate">{phone.trim() || "the phone number above"}</strong>.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block">
-                      <span className={labelCls}>Parent&apos;s first name</span>
-                      <input className={`${fieldCls} ${errBorder(!!contactMsg && !kcParentFirst.trim())}`} value={kcParentFirst} onChange={(e) => setKcParentFirst(e.target.value)} maxLength={60} autoComplete="given-name" />
-                    </label>
-                    <label className="block">
-                      <span className={labelCls}>Parent&apos;s last name</span>
-                      <input className={`${fieldCls} ${errBorder(!!contactMsg && !kcParentLast.trim())}`} value={kcParentLast} onChange={(e) => setKcParentLast(e.target.value)} maxLength={60} autoComplete="family-name" />
-                    </label>
-                  </div>
-                  {kidIndexes.map((i) => (
-                    <div key={i} className="space-y-3 rounded-lg border border-line2 bg-white p-3">
-                      <p className="font-mono2 text-[11px] font-semibold uppercase tracking-widest text-slate-soft">{personLabel(i)} · {people[i].age} years</p>
-                      <label className="block">
-                        <span className={labelCls}>Child&apos;s name</span>
-                        <input className={`${fieldCls} ${errBorder(!!contactMsg && !kcChild(i).name.trim())}`} value={kcChild(i).name} onChange={(e) => setKcChild(i, { name: e.target.value })} maxLength={80} />
-                      </label>
-                      <div>
-                        <span className={labelCls}>Swimming ability</span>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                          {SWIMMING_ABILITIES.map((s) => (
-                            <button
-                              key={s.v}
-                              type="button"
-                              onClick={() => setKcChild(i, { swimming: s.v })}
-                              aria-pressed={kcChild(i).swimming === s.v}
-                              className={`rounded-md border px-3 py-2 text-sm font-semibold transition-colors ${
-                                kcChild(i).swimming === s.v ? "border-accent bg-accent text-white" : `${errBorder(!!contactMsg && !kcChild(i).swimming)} bg-white text-slate hover:border-accent hover:text-accent`
-                              }`}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
 
               {/* Liability waiver */}
               <div className="space-y-3">

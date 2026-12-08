@@ -34,7 +34,6 @@ export default function PrivacyPage() {
             <li><strong>The person who books:</strong> name, phone / WhatsApp number and email address.</li>
             <li><strong>Each participant:</strong> gender, age, body weight and whether they can swim. We do not ask for participants&apos; names.</li>
             <li><strong>The booking:</strong> date, time, number of people, price, any notes you write, and the date and time you accepted the liability waiver.</li>
-            <li><strong>Kids Club admission form:</strong> the parent&apos;s first and last name and WhatsApp number, and the child&apos;s name, age and swimming ability.</li>
           </ul>
           <p className="mt-2">
             Please do not write medical or health information in the notes field. If something about a participant&apos;s health matters for the
@@ -45,7 +44,6 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li><strong>To provide the surf lesson you booked</strong> — confirming the booking, emailing you the booking summary and payment details, contacting you about it, and choosing the right board, wetsuit and group for each participant. Legal basis: performance of a contract (GDPR Art. 6(1)(b)).</li>
             <li><strong>To keep participants safe</strong> — age, weight and swimming ability tell the instructor how to run the lesson safely. Legal basis: performance of a contract (Art. 6(1)(b)) and our legitimate interest in running safe lessons (Art. 6(1)(f)).</li>
-            <li><strong>To answer a Kids Club admission form</strong> — we call the parent back on WhatsApp about the Kids Club. Legal basis: steps taken at your request before a contract (Art. 6(1)(b)).</li>
             <li><strong>To keep a record that the liability waiver was accepted</strong>, and to establish or defend legal claims. Legal basis: our legitimate interest (Art. 6(1)(f)).</li>
           </ul>
           <p className="mt-2">We do not use your data for marketing, we do not sell it, and we do not use it for automated decision-making or profiling.</p>
@@ -75,10 +73,6 @@ export default function PrivacyPage() {
             We keep booking and participant data for {RETENTION_MONTHS} months after the lesson date — long enough to deal with any questions or claims
             about the lesson — and then delete it automatically. If you ask us to delete it sooner, we will, unless we need it to establish or defend
             a legal claim.
-          </p>
-          <p className="mt-2">
-            A Kids Club admission form is not stored in our booking system: it is only sent to the club&apos;s email inbox, and we delete it once it is
-            no longer needed to arrange the Kids Club.
           </p>
 
           <H>8. How we protect it</H>
