@@ -73,6 +73,7 @@ export default function CustomerDataPage() {
                     <p className="font-semibold">{r.order_ref} · {r.course_date} {r.course_time} · {r.status}</p>
                     <p className="text-ink-soft">{r.customer_name} · {r.customer_phone}{r.customer_email ? ` · ${r.customer_email}` : ""}</p>
                     <p className="text-ink-soft">{r.participants.map((p) => `${p.gender === "male" ? "M" : "F"} ${p.age}y ${p.weight_kg}kg ${p.swimmer ? "swimmer" : "non-swimmer"}`).join(" · ")}</p>
+                    {r.staying_room && <p className="text-ink-soft">Beach Street · room {r.staying_room}</p>}
                     {r.special_requests && <p className="italic text-ink-soft">“{r.special_requests}”</p>}
                     <p className="text-xs text-ink-soft">Booked {new Date(r.created_at).toLocaleString("en-GB")} · waiver v{r.waiver_version}</p>
                   </li>

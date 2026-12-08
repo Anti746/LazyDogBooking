@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/auth";
-import { TIME_SLOTS, calcPrice, slotStillOpen, validateParticipants } from "@/lib/booking";
+import { TIME_SLOTS, calcPrice, cleanStayingRoom, slotStillOpen, validateParticipants } from "@/lib/booking";
 import { BookingError, createBooking, getCourse, listReservations, purgeExpiredPersonalData } from "@/lib/db";
 import { sendBookingRequestEmails } from "@/lib/email";
 import { sendNewBookingWhatsApp } from "@/lib/whatsapp";
@@ -50,6 +50,8 @@ export async function POST(request: Request) {
   if (!slotStillOpen(body.course_date, body.course_time)) return NextResponse.json({ error: "This lesson has already started — please choose a later time or day." }, { status: 400 });
   const participantError = validateParticipants(body.participants);
   if (participantError) return NextResponse.json({ error: participantError }, { status: 400 });
+  const stay = cleanStayingRoom(body.staying_room);
+  if ("error" in stay) return NextResponse.json({ error: stay.error }, { status: 400 });
   if (body.waiver_accepted !== true) return NextResponse.json({ error: "You must accept the liability waiver to book." }, { status: 400 });
 
   // Keep only known fields — never store whatever extra the client sent.
@@ -67,6 +69,7 @@ export async function POST(request: Request) {
       course_time: body.course_time,
       participants,
       special_requests: typeof body.special_requests === "string" ? body.special_requests.trim().slice(0, 500) || null : null,
+      staying_room: stay.room,
       // Always record the version the server actually serves, not what the client claims.
       waiver_version: WAIVER_VERSION,
       price_per_person: course.price,
@@ -101,6 +104,7 @@ export async function POST(request: Request) {
       subtotal: price.subtotal,
       discount: price.discount,
       total_price: price.total,
+      staying_room: stay.room,
       waitlist: result.status === "waitlist",
     }, adminDashboardUrl(request, body.course_date)).catch((e) => {
       console.error("BOOKING EMAILS ERROR:", e instanceof Error ? e.message : e);

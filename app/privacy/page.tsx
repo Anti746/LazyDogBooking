@@ -33,7 +33,7 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li><strong>The person who books:</strong> name, phone / WhatsApp number and email address.</li>
             <li><strong>Each participant:</strong> gender, age, body weight and whether they can swim. We do not ask for participants&apos; names.</li>
-            <li><strong>The booking:</strong> date, time, number of people, price, any notes you write, and the date and time you accepted the liability waiver.</li>
+            <li><strong>The booking:</strong> date, time, number of people, price, whether you are staying at Beach Street and your room number there, any notes you write, and the date and time you accepted the liability waiver.</li>
           </ul>
           <p className="mt-2">
             Please do not write medical or health information in the notes field. If something about a participant&apos;s health matters for the

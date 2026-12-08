@@ -61,6 +61,18 @@ export function validateParticipants(list: unknown): string | null {
   return null;
 }
 
+/** Room number at Beach Street. null = not staying there.
+ *  Returns the clean value, or an error message string wrapped in { error }. */
+export const ROOM_MAX_LENGTH = 20;
+export function cleanStayingRoom(v: unknown): { room: string | null } | { error: string } {
+  if (v === null || v === undefined || v === "") return { room: null };
+  if (typeof v !== "string") return { error: "Please check the room number." };
+  const room = v.trim().replace(/\s+/g, " ");
+  if (!room) return { error: "Please enter your room number at Beach Street." };
+  if (room.length > ROOM_MAX_LENGTH) return { error: `The room number can be at most ${ROOM_MAX_LENGTH} characters.` };
+  return { room };
+}
+
 /** Children under KIDS_AGE_LIMIT take the kids lesson (cheaper); from that
  *  age on, a participant automatically pays the adult price. Both values
  *  live in the database (course.kids_price / course.kids_age_limit) and are

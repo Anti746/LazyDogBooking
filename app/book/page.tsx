@@ -11,7 +11,7 @@ import type { Course, Gender } from "@/lib/types";
 // Two screens, one card:
 //   1) details — who's coming (one card per person: gender, age, weight,
 //                swimmer / non-swimmer), date and time
-//   2) contact — name / phone / email / notes, summary, liability waiver
+//   2) contact — name / phone / email / Beach Street room / notes, summary, liability waiver
 // Two lessons: Adult Lesson (age 12+) and Kids Lesson (under 12). The price
 // follows from each participant's age (lib/booking.ts).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -172,6 +172,9 @@ export default function BookingPage() {
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [waiverAccepted, setWaiverAccepted] = useState(false);
+  /** Staying at Beach Street? null = not answered yet (required). */
+  const [staying, setStaying] = useState<boolean | null>(null);
+  const [room, setRoom] = useState("");
 
   // ── Validation & submit ─────────────────────────────────────────────────
   const [showErrors, setShowErrors] = useState(false);
@@ -181,7 +184,7 @@ export default function BookingPage() {
   const [confirmation, setConfirmation] = useState<{ order_ref: string; total: number; emailSent: boolean; waitlist: boolean } | null>(null);
 
   useEffect(() => { setDetailsMsg(null); }, [people, date, time]);
-  useEffect(() => { setContactMsg(null); }, [name, phone, email, waiverAccepted]);
+  useEffect(() => { setContactMsg(null); }, [name, phone, email, waiverAccepted, staying, room]);
 
   // Pricing comes from the database (editable in Admin → Settings).
   const cfg = {
@@ -215,6 +218,8 @@ export default function BookingPage() {
   async function submit() {
     if (!name.trim() || !phone.trim() || !email.trim()) return setContactMsg("Please fill in your name, phone number and email.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setContactMsg("Please check your email address.");
+    if (staying === null) return setContactMsg("Please tell us whether you're staying at Beach Street.");
+    if (staying && !room.trim()) return setContactMsg("Please enter your room number at Beach Street.");
     if (!waiverAccepted) return setContactMsg("Please read and accept the liability waiver to continue.");
     setSubmitting(true);
     setContactMsg(null);
@@ -228,6 +233,7 @@ export default function BookingPage() {
           course_time: time,
           participants: people,
           special_requests: notes,
+          staying_room: staying ? room.trim() : null,
           waiver_accepted: waiverAccepted,
           waiver_version: WAIVER_VERSION,
         }),
@@ -246,7 +252,7 @@ export default function BookingPage() {
   function resetAll() {
     setHeadcount(1); setPeople([emptyDraft()]);
     setDate(""); setTime(""); setPage(0);
-    setName(""); setPhone(""); setEmail(""); setNotes(""); setWaiverAccepted(false);
+    setName(""); setPhone(""); setEmail(""); setNotes(""); setWaiverAccepted(false); setStaying(null); setRoom("");
     setShowErrors(false); setDetailsMsg(null); setContactMsg(null); setConfirmation(null);
     setStage("details");
   }
@@ -474,6 +480,34 @@ export default function BookingPage() {
                   <input className={`${fieldCls} ${errBorder(!!contactMsg && !email.trim())}`} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" type="email" autoComplete="email" />
                 </div>
                 <div>
+                  <span className={labelCls}>Are you staying at Beach Street?</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([["Yes", true], ["No", false]] as const).map(([label, v]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={staying === v}
+                        onClick={() => setStaying(v)}
+                        className={`rounded-md border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                          staying === v ? "border-accent bg-accent text-white" : `${errBorder(!!contactMsg && staying === null)} text-slate hover:border-accent hover:text-accent`
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {staying && (
+                    <input
+                      className={`${fieldCls} mt-2 ${errBorder(!!contactMsg && !room.trim())}`}
+                      value={room}
+                      onChange={(e) => setRoom(e.target.value)}
+                      placeholder="Room number"
+                      maxLength={20}
+                      autoComplete="off"
+                    />
+                  )}
+                </div>
+                <div>
                   <span className={labelCls}>Notes (optional)</span>
                   <textarea className={`${fieldCls} min-h-[72px] border-line2`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything we should know (please no medical details — tell the instructor in person)" />
                 </div>
@@ -481,6 +515,7 @@ export default function BookingPage() {
 
               <div className="space-y-1.5 rounded-xl border border-line2 bg-surface p-4 font-mono2 text-xs text-slate-soft">
                 <p className="text-sm font-semibold text-slate">Surf lesson · {prettyDate(date)} · {time}{waitlist && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-white">Waitlist</span>}</p>
+                {staying && room.trim() && <p className="text-xs">Staying at Beach Street · room {room.trim()}</p>}
                 {people.map((p, i) => (
                   <p key={i}>
                     {personLabel(i)} — {p.gender === "male" ? "Male" : "Female"}, {p.age} y, {p.weight_kg} kg, {p.swimmer ? "swimmer" : "non-swimmer"}

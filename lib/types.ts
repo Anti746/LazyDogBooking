@@ -45,12 +45,26 @@ export interface Reservation {
   discount: number;
   total_price: number;
   special_requests: string | null;
+  /** Room number at Beach Street; null = not staying there. */
+  staying_room: string | null;
   /** When the booker ticked the liability waiver, and which version they saw */
   waiver_accepted_at: string;
   waiver_version: string;
   status: ReservationStatus;
   created_at: string;
   updated_at: string;
+}
+
+/** Admin → edit a booking. */
+export interface UpdateBookingRequest {
+  customer: { name: string; phone: string; email?: string };
+  course_date: string;
+  course_time: string;
+  participants: Participant[];
+  special_requests?: string;
+  staying_room?: string | null;
+  /** Email the customer the updated booking. */
+  notify_customer?: boolean;
 }
 
 export interface Settings {
@@ -64,6 +78,8 @@ export interface CreateBookingRequest {
   course_time: string;
   participants: Participant[];
   special_requests?: string;
+  /** Room number at Beach Street; null/empty = not staying there. */
+  staying_room?: string | null;
   waiver_accepted: boolean;
   waiver_version: string;
 }

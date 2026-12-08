@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { EditBookingForm } from "@/components/EditBookingForm";
 import type { Reservation, ReservationStatus, Settings } from "@/lib/types";
 
 function ymd(d: Date): string {
@@ -25,6 +26,7 @@ export default function CalendarPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // ?date=YYYY-MM-DD (from the new-booking email) opens that month and day.
   useEffect(() => {
@@ -207,6 +209,7 @@ export default function CalendarPage() {
                         ))}
                       </ul>
                       <p className="text-sm text-ink-soft">{r.customer_phone}{r.customer_email ? ` · ${r.customer_email}` : ""}</p>
+                      <p className="text-sm text-ink-soft">{r.staying_room ? <>Beach Street · room <strong className="text-ink">{r.staying_room}</strong></> : "Not staying at Beach Street"}</p>
                       {r.special_requests && <p className="text-sm italic text-ink-soft">„{r.special_requests}"</p>}
                     </div>
                     <div className="text-right">
@@ -216,7 +219,7 @@ export default function CalendarPage() {
                       <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}{r.status === "waitlist" ? ` #${waitlistPosition(r.id)}` : ""}</span>
                     </div>
                   </div>
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {r.status === "waitlist" ? (
                       <button onClick={() => setStatus(r, "pending")} title="Gives them a spot and emails the payment details" className="rounded-lg bg-brown px-3 py-1.5 text-sm font-semibold text-white hover:bg-brown-dark">Offer spot</button>
                     ) : (
@@ -226,8 +229,16 @@ export default function CalendarPage() {
                       </>
                     )}
                     {r.status !== "cancelled" && <button onClick={() => setStatus(r, "cancelled")} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sand">{r.status === "waitlist" ? "Remove from waitlist" : "Cancel"}</button>}
+                    <button onClick={() => setEditingId(editingId === r.id ? null : r.id)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:bg-sand">{editingId === r.id ? "Close edit" : "Edit"}</button>
                     <button onClick={() => erase(r.id, r.customer_name)} className="ml-auto rounded-lg border border-rust/40 px-3 py-1.5 text-sm font-semibold text-rust hover:bg-rust-soft">Delete data</button>
                   </div>
+                  {editingId === r.id && (
+                    <EditBookingForm
+                      reservation={r}
+                      onCancel={() => setEditingId(null)}
+                      onSaved={(message) => { setEditingId(null); setNotice(message); load(); }}
+                    />
+                  )}
                 </div>
               ))}
 

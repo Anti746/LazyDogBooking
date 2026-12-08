@@ -106,7 +106,7 @@ export async function bookedPerDay(monthYYYYMM: string): Promise<Record<string, 
 // ── Bookings ──────────────────────────────────────────────────────────────────
 
 export class BookingError extends Error {
-  constructor(public code: "CAPACITY" | "BOOKINGS_CLOSED" | "PRICE_CHANGED" | "INVALID_PRICE" | "SLOT_CLOSED", public free?: number, public cap?: number) {
+  constructor(public code: "CAPACITY" | "BOOKINGS_CLOSED" | "PRICE_CHANGED" | "INVALID_PRICE" | "SLOT_CLOSED" | "NOT_FOUND", public free?: number, public cap?: number) {
     super(code);
   }
 }
@@ -119,6 +119,7 @@ export interface NewBooking {
   course_time: string;
   participants: Participant[];
   special_requests: string | null;
+  staying_room: string | null;
   waiver_version: string;
   price_per_person: number;
   subtotal: number;
@@ -148,6 +149,7 @@ export async function createBooking(booking: NewBooking): Promise<CreatedBooking
     p_subtotal: booking.subtotal,
     p_discount: booking.discount,
     p_total_price: booking.total_price,
+    p_staying_room: booking.staying_room,
   });
 
   if (error) {
@@ -169,7 +171,7 @@ type ReservationRow = Omit<Reservation, "participants"> & {
   participants: (Participant & { position: number })[];
 };
 
-const RESERVATION_FIELDS = "id, order_ref, customer_name, customer_phone, customer_email, course_date, course_time, course_name, price_per_person, number_of_people, subtotal, discount, total_price, special_requests, waiver_accepted_at, waiver_version, status, created_at, updated_at, participants(gender, age, weight_kg, swimmer, position)";
+const RESERVATION_FIELDS = "id, order_ref, customer_name, customer_phone, customer_email, course_date, course_time, course_name, price_per_person, number_of_people, subtotal, discount, total_price, special_requests, staying_room, waiver_accepted_at, waiver_version, status, created_at, updated_at, participants(gender, age, weight_kg, swimmer, position)";
 
 function withOrderedParticipants(rows: ReservationRow[] | null): Reservation[] {
   return (rows ?? []).map((row) => ({
@@ -214,6 +216,46 @@ export async function setReservationStatus(id: string, status: ReservationStatus
     .maybeSingle();
   if (error) throwDatabaseError("Could not update reservation", error);
   return Boolean(data);
+}
+
+export interface BookingUpdate {
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string | null;
+  course_date: string;
+  course_time: string;
+  participants: Participant[];
+  special_requests: string | null;
+  staying_room: string | null;
+  subtotal: number;
+  discount: number;
+  total_price: number;
+}
+
+/** Admin edit (supabase/migrations/0006_room_and_edit_booking.sql): replaces the
+ *  booking's details and participants in one transaction; a booking that
+ *  holds a spot must still fit the day. */
+export async function updateBooking(id: string, b: BookingUpdate): Promise<void> {
+  const { error } = await db().rpc("update_booking", {
+    p_id: id,
+    p_customer_name: b.customer_name,
+    p_customer_phone: b.customer_phone,
+    p_customer_email: b.customer_email,
+    p_course_date: b.course_date,
+    p_course_time: b.course_time,
+    p_participants: b.participants,
+    p_special_requests: b.special_requests,
+    p_staying_room: b.staying_room,
+    p_subtotal: b.subtotal,
+    p_discount: b.discount,
+    p_total_price: b.total_price,
+  });
+  if (error) {
+    const capacity = /CAPACITY:(\d+):(\d+)/.exec(error.message);
+    if (capacity) throw new BookingError("CAPACITY", Number(capacity[1]), Number(capacity[2]));
+    if (error.message.includes("NOT_FOUND")) throw new BookingError("NOT_FOUND");
+    throwDatabaseError("Could not update booking", error);
+  }
 }
 
 /** People holding a guaranteed spot (pending + confirmed) on a day. */

@@ -32,6 +32,8 @@ export interface BookingEmailData {
   subtotal: number;
   discount: number;
   total_price: number;
+  /** Room number at Beach Street; null = not staying there. */
+  staying_room?: string | null;
   /** The day was full — the booking is on the waitlist, nothing to pay yet. */
   waitlist?: boolean;
 }
@@ -136,6 +138,7 @@ function summaryHtml(b: BookingEmailData): string {
     <div style="font-weight:700;font-size:15px;">Surf lesson</div>
     <div style="color:${C.soft};font-size:13px;margin-bottom:8px;">Ref #${esc(b.order_ref)}</div>
     <div style="font-size:14px;margin-bottom:8px;">${prettyDate(b.course_date)} · ${esc(b.course_time)}</div>
+    <div style="color:${C.soft};font-size:13px;margin-bottom:8px;">${b.staying_room ? `Staying at Beach Street · room <strong style="color:${C.ink};">${esc(b.staying_room)}</strong>` : "Not staying at Beach Street"}</div>
     ${people}
     ${priceLinesHtml(b)}
     ${discount}
@@ -277,4 +280,34 @@ export async function sendBookingConfirmedEmail(b: BookingEmailData): Promise<Em
      <p>We look forward to seeing you in the water!</p>`,
   );
   return send(b.customer_email, `BEACH STREET SURF CLUB reservation confirmed (#${b.order_ref})`, html, "BOOKING CONFIRMED EMAIL");
+}
+
+// ── 6: booking edited by the admin → customer (optional) ─────────────────────
+
+export async function sendBookingUpdatedEmail(
+  b: BookingEmailData,
+  status: "pending" | "confirmed" | "waitlist" | "cancelled",
+  previousTotal: number,
+): Promise<EmailResult> {
+  if (!b.customer_email) return { ok: false, error: "No recipient email" };
+  const changedTotal = previousTotal !== b.total_price;
+  let next = "";
+  if (status === "pending") {
+    next = paymentHtml(b);
+  } else if (status === "confirmed") {
+    next = changedTotal
+      ? `<p>Your booking stays <strong>confirmed</strong>. The total is now <strong>${rs(b.total_price)}</strong> (it was ${rs(previousTotal)}) — we'll contact you about the difference.</p>`
+      : `<p>Your booking stays <strong>confirmed</strong> and paid in full — nothing more to pay.</p>`;
+  } else if (status === "waitlist") {
+    next = `<p>You're still on our <strong>waitlist</strong> — please don't pay anything yet. We'll email you as soon as a spot opens up.</p>`;
+  }
+  const html = layout(
+    "Reservation updated",
+    `<p style="font-size:16px;margin-top:0;">Hi ${esc(b.customer_name)},</p>
+     <p>We've <strong>updated your reservation</strong> as agreed. Here are the new details:</p>
+     ${summaryHtml(b)}
+     ${next}
+     <p style="margin-top:20px;">If anything doesn't look right, just reply to this email.</p>`,
+  );
+  return send(b.customer_email, `BEACH STREET SURF CLUB reservation updated (#${b.order_ref})`, html, "BOOKING UPDATED EMAIL");
 }
