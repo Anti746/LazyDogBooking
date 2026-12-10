@@ -57,8 +57,6 @@ private values; **never commit real values**.
 | `WHATSAPP_ACCESS_TOKEN` | Optional — WhatsApp alerts. Permanent **System User** access token from Meta Business Settings (see *WhatsApp alerts* below). |
 | `WHATSAPP_PHONE_NUMBER_ID` | Optional — the *Phone number ID* (not the phone number) of the WhatsApp Business number that sends the alerts. |
 | `WHATSAPP_NOTIFY_TO` | Optional — your own WhatsApp number(s) that receive the alerts, international format, comma-separated (e.g. `+91 98765 43210`). |
-| `PAYMENT_ACCOUNT_HOLDER`, `PAYMENT_BANK`, `PAYMENT_ACCOUNT_NUMBER`, `PAYMENT_IFSC`, `PAYMENT_ACCOUNT_TYPE`, `PAYMENT_SWIFT`, `PAYMENT_GSTIN` | Bank details shown to customers in the booking email (kept out of the code because the repository is public). Empty ones are left out. |
-| `PAYMENT_UPI_QR_URL` | `https://` address of the UPI QR code image shown in the booking email. |
 
 ## 3. Before going live — checklist
 
@@ -67,7 +65,6 @@ private values; **never commit real values**.
       "Draft" warning.
 - [ ] Strong `ADMIN_PASSWORD` set on the host.
 - [ ] `GMAIL_USER` and `GMAIL_APP_PASSWORD` set on the host (same as Surf Wala).
-- [ ] `PAYMENT_*` variables set on the host (bank details + UPI QR address), otherwise the booking email has no payment details.
 - [ ] Confirm the Supabase region meets your residency requirements (currently `us-east-1`); DPA signed.
 - [ ] Verify production `ADMIN_PASSWORD` (8+ characters) and independent `SESSION_SECRET` (32+ characters) are set.
 - [ ] Have a lawyer check the liability waiver
@@ -114,7 +111,7 @@ npm run dev                  # http://localhost:3000
 Sent from `GMAIL_USER`, labelled "BEACH STREET SURF CLUB" (`lib/email.ts`):
 
 1. **Booking request → customer**: summary, full payment (100%), bank details and
-   the UPI QR code (set via the `PAYMENT_*` environment variables, see `.env.example`). Subject: *BEACH STREET SURF CLUB reservation —
+   the UPI QR code (`lib/payment.ts`). Subject: *BEACH STREET SURF CLUB reservation —
    request received*.
 2. **Booking request → you** (`GMAIL_USER`): new booking waiting for
    confirmation, with an **Open admin dashboard** button (admin login → the
