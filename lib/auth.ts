@@ -6,7 +6,7 @@
 //     session token (HMAC-SHA256), valid for 8 hours.
 //   • Cookie is HttpOnly, SameSite=Strict, and Secure in production.
 //   • Password comparison is constant-time.
-//   • Login stays disabled until an explicit 16+ character ADMIN_PASSWORD and
+//   • Login stays disabled until an explicit 8+ character ADMIN_PASSWORD and
 //     an independent 32+ character SESSION_SECRET are configured; no default password.
 //   • Changing ADMIN_PASSWORD (or SESSION_SECRET) logs everyone out.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 export const ADMIN_COOKIE_NAME = "lazydog_admin";
 export const SESSION_HOURS = 8;
-const MIN_PASSWORD_LENGTH = 16;
+const MIN_PASSWORD_LENGTH = 8;
 const MIN_SESSION_SECRET_LENGTH = 32;
 
 const isProd = process.env.NODE_ENV === "production";

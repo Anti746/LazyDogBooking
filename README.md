@@ -50,7 +50,7 @@ private values; **never commit real values**.
 |---|---|
 | `SUPABASE_URL` | Supabase project URL (the app can also use `NEXT_PUBLIC_SUPABASE_URL`) |
 | `SUPABASE_SECRET_KEY` | Server-only key for database operations; legacy `SUPABASE_SERVICE_ROLE_KEY` is accepted as a fallback |
-| `ADMIN_PASSWORD` | Unique admin password of at least 16 characters. Login stays disabled in every environment if missing or too short; there is no default password. |
+| `ADMIN_PASSWORD` | Unique admin password of at least 8 characters. Login stays disabled in every environment if missing or too short; there is no default password. |
 | `SESSION_SECRET` | Independent random secret of at least 32 characters. Login stays disabled in every environment if missing or too short. |
 | `GMAIL_USER` | Gmail address the booking emails are sent from — the same one as in the Surf Wala project. New-booking notifications also go to this address. |
 | `GMAIL_APP_PASSWORD` | Google **App password** for that account (same as Surf Wala). |
@@ -69,7 +69,7 @@ private values; **never commit real values**.
 - [ ] `GMAIL_USER` and `GMAIL_APP_PASSWORD` set on the host (same as Surf Wala).
 - [ ] `PAYMENT_*` variables set on the host (bank details + UPI QR address), otherwise the booking email has no payment details.
 - [ ] Confirm the Supabase region meets your residency requirements (currently `us-east-1`); DPA signed.
-- [ ] Verify production `ADMIN_PASSWORD` (16+ characters) and independent `SESSION_SECRET` (32+ characters) are set.
+- [ ] Verify production `ADMIN_PASSWORD` (8+ characters) and independent `SESSION_SECRET` (32+ characters) are set.
 - [ ] Have a lawyer check the liability waiver
       ([`lib/waiver.ts`](lib/waiver.ts)) and the privacy policy
       ([`app/privacy/page.tsx`](app/privacy/page.tsx)) — including India's
@@ -94,7 +94,7 @@ npm run dev                  # http://localhost:3000
 | **Data minimisation** | Booker: name, phone, optional email. Participants: gender, age, weight, swim ability — no names. Notes field asks people *not* to write medical details. |
 | **Storage limitation** | Bookings are deleted automatically 24 months after the lesson date (nightly job + every time the admin calendar loads). Change in `0001_init.sql` and `lib/legal.ts` together. |
 | **Data subject rights** | Admin → **Customer data**: search by email, phone or booking reference → **Export (JSON)** for access requests, **Delete all** for erasure requests. Each booking in the calendar also has **Delete data**. |
-| **Admin login** | Cookie holds a signed 8-hour session token (never the password); HttpOnly, SameSite=Strict, Secure; constant-time password check; 5 attempts per 15 min per IP. Production login fails closed unless a 16+ character admin password and independent 32+ character session secret are configured. |
+| **Admin login** | Cookie holds a signed 8-hour session token (never the password); HttpOnly, SameSite=Strict, Secure; constant-time password check; 5 attempts per 15 min per IP. Production login fails closed unless an 8+ character admin password and independent 32+ character session secret are configured. |
 | **No third parties in the browser** | Fonts are bundled (no Google Fonts), no analytics, no tracking cookies — so no cookie banner is needed. A strict Content-Security-Policy blocks anything loaded from other domains. |
 | **Encryption** | HTTPS (HSTS) to the site, TLS to the database, Supabase encrypts data at rest. |
 | **Waiver proof** | Each booking stores when the waiver was accepted and which version of the text was shown (`WAIVER_VERSION` in `lib/waiver.ts` — bump it whenever the wording changes). |
