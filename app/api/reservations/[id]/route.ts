@@ -13,13 +13,14 @@ const STATUSES: ReservationStatus[] = ["pending", "confirmed", "cancelled", "wai
 /** Statuses that hold a guaranteed spot. */
 const HOLDS_SPOT = (s: ReservationStatus) => s === "pending" || s === "confirmed";
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   if (!isAuthed(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isUuid(params.id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = await request.json().catch(() => ({}));
   const status = body.status as ReservationStatus;
   if (!STATUSES.includes(status)) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
-  const before = await getReservation(params.id);
+  const before = await getReservation(id);
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Moving someone into a guaranteed spot (e.g. off the waitlist) must still fit the day.
@@ -34,7 +35,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
   }
 
-  await setReservationStatus(params.id, status);
+  await setReservationStatus(id, status);
 
   // Email the customer when they get a spot off the waitlist (payment details)
   // or when the booking actually becomes confirmed.
@@ -52,9 +53,10 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
 /** Admin: edit a booking — contact details, date/time, room, notes and the
  *  participants (e.g. a child dropped out). The price is recalculated. */
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   if (!isAuthed(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isUuid(params.id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = (await request.json().catch(() => null)) as UpdateBookingRequest | null;
   const name = typeof body?.customer?.name === "string" ? body.customer.name.trim() : "";
   const phone = typeof body?.customer?.phone === "string" ? body.customer.phone.trim() : "";
@@ -69,7 +71,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   const stay = cleanStayingRoom(body.staying_room);
   if ("error" in stay) return NextResponse.json({ error: stay.error }, { status: 400 });
 
-  const before = await getReservation(params.id);
+  const before = await getReservation(id);
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const participants: Participant[] = body.participants.map((p) => ({ gender: p.gender, age: p.age, weight_kg: p.weight_kg, swimmer: p.swimmer }));
@@ -79,7 +81,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   const special_requests = typeof body.special_requests === "string" ? body.special_requests.trim().slice(0, 500) || null : null;
 
   try {
-    await updateBooking(params.id, {
+    await updateBooking(id, {
       customer_name: name,
       customer_phone: phone,
       customer_email: email || null,
@@ -120,9 +122,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 /** GDPR right to erasure (Art. 17): permanently deletes the booking and its participants. */
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   if (!isAuthed(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isUuid(params.id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const ok = await deleteReservation(params.id);
+  if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const ok = await deleteReservation(id);
   return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 }

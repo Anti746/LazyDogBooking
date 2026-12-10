@@ -5,8 +5,8 @@ import Link from "next/link";
 import { ADMIN_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import LogoutButton from "./logout-button";
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const cookieStore = cookies();
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
   const authed = verifySessionToken(cookieStore.get(ADMIN_COOKIE_NAME)?.value);
 
   if (!authed) redirect("/admin/login");

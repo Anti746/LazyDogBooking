@@ -1,18 +1,30 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Payment details shown in the booking-request email.
 // The full price (100%) is paid in advance to secure the booking.
-// Same account and UPI QR code as in the Surf Wala project.
+//
+// The details are NOT stored in the code (this repository is public). They are
+// read from environment variables — set them in Vercel → Settings → Environment
+// Variables (see .env.example). Empty ones are simply left out of the email.
 // ─────────────────────────────────────────────────────────────────────────────
+import "server-only";
 
-export const BANK_DETAILS: { label: string; value: string }[] = [
-  { label: "Account holder", value: "DEKO BOKO ADVENTURES LLP" },
-  { label: "Bank", value: "HDFC Bank · Branch: Pernem, Goa" },
-  { label: "Account number", value: "5020 010 6017210" },
-  { label: "IFSC", value: "HDFC0001674" },
-  { label: "Account type", value: "Current Account" },
-  { label: "SWIFT", value: "HDFCINBBXXX" },
-  { label: "GSTIN", value: "30AAXFD3101G1ZV" },
+const FIELDS: { label: string; env: string }[] = [
+  { label: "Account holder", env: "PAYMENT_ACCOUNT_HOLDER" },
+  { label: "Bank", env: "PAYMENT_BANK" },
+  { label: "Account number", env: "PAYMENT_ACCOUNT_NUMBER" },
+  { label: "IFSC", env: "PAYMENT_IFSC" },
+  { label: "Account type", env: "PAYMENT_ACCOUNT_TYPE" },
+  { label: "SWIFT", env: "PAYMENT_SWIFT" },
+  { label: "GSTIN", env: "PAYMENT_GSTIN" },
 ];
 
-/** UPI payment QR code (image hosted on Vercel Blob). */
-export const UPI_QR_IMAGE_URL = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/222-Ue0bGicvKUtcUzaoWeCYBjz5CK09ah.jpg";
+/** Bank details for the email — only the fields that are set. */
+export function getBankDetails(): { label: string; value: string }[] {
+  return FIELDS.map(({ label, env }) => ({ label, value: (process.env[env] ?? "").trim() })).filter((d) => d.value);
+}
+
+/** Address of the UPI payment QR code image (must be https), or null if not set. */
+export function getUpiQrImageUrl(): string | null {
+  const url = (process.env.PAYMENT_UPI_QR_URL ?? "").trim();
+  return /^https:\/\//i.test(url) ? url : null;
+}

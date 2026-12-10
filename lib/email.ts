@@ -16,7 +16,7 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { DEFAULT_KIDS_AGE_LIMIT, isKid } from "@/lib/booking";
-import { BANK_DETAILS, UPI_QR_IMAGE_URL } from "@/lib/payment";
+import { getBankDetails, getUpiQrImageUrl } from "@/lib/payment";
 import type { Participant } from "@/lib/types";
 
 export interface BookingEmailData {
@@ -147,7 +147,20 @@ function summaryHtml(b: BookingEmailData): string {
 }
 
 function paymentHtml(b: BookingEmailData): string {
-  const rows = BANK_DETAILS.map((d) => `<div><strong>${esc(d.label)}:</strong> ${esc(d.value)}</div>`).join("");
+  const bank = getBankDetails();
+  const qr = getUpiQrImageUrl();
+  if (bank.length === 0 && !qr) console.error("PAYMENT DETAILS MISSING: set the PAYMENT_* environment variables (see .env.example).");
+  const rows = bank.map((d) => `<div><strong>${esc(d.label)}:</strong> ${esc(d.value)}</div>`).join("");
+  const qrHtml = qr
+    ? `<div style="text-align:center;margin-top:16px;">
+        <img src="${esc(qr)}" alt="UPI payment QR code" width="260" style="display:block;width:260px;max-width:100%;height:auto;margin:0 auto;border:1px solid ${C.line};" />
+        <div style="color:${C.soft};font-size:12px;margin-top:6px;">Scan to pay with any UPI app.</div>
+      </div>`
+    : "";
+  const details =
+    rows || qrHtml
+      ? `${rows}${qrHtml}`
+      : `<div>We will send you the payment details in a separate message shortly.</div>`;
   return `<div style="background:${C.accentBg};border:1px solid ${C.accent};border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14px;">
       Your booking is <strong>pending confirmation</strong> — please pay the <strong>full price (100%): ${rs(b.total_price)}</strong> to secure it.
       Please include your booking reference <strong>#${esc(b.order_ref)}</strong> with the payment.<br/>
@@ -155,11 +168,7 @@ function paymentHtml(b: BookingEmailData): string {
     </div>
     <div style="border:1px solid ${C.line};border-radius:12px;padding:16px;margin-top:12px;font-size:13px;line-height:1.6;">
       <div style="font-weight:700;font-size:15px;margin-bottom:8px;">Payment details</div>
-      ${rows}
-      <div style="text-align:center;margin-top:16px;">
-        <img src="${UPI_QR_IMAGE_URL}" alt="UPI payment QR code" width="260" style="display:block;width:260px;max-width:100%;height:auto;margin:0 auto;border:1px solid ${C.line};" />
-        <div style="color:${C.soft};font-size:12px;margin-top:6px;">Scan to pay with any UPI app.</div>
-      </div>
+      ${details}
     </div>`;
 }
 
